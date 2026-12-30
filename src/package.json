@@ -1,0 +1,16 @@
+{
+  "name": "frontier-han",
+  "version": "6.5.2",
+  "description": "大汉 · 从军行",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node relay-test.cjs && node tower-test.cjs && node lance-test.cjs && node border-test.cjs && node follow-test.cjs && node recovery-test.cjs && node empire-test.cjs && node muster-test.cjs && node combat-test.cjs && node sweep-test.cjs && node weapons-test.cjs && node army-policy-test.cjs && node campaign-test.cjs && node realm-test.cjs && node garrison-test.cjs && node officer-orders-test.cjs && node mount-test.cjs && node whistle-test.cjs && node elite-test.cjs --cpu && node doctor-test.cjs && node duel-test.cjs && node build.cjs && node build.cjs test && node relay-ui-test.cjs && node mounted-orders-ui-test.cjs && node tower-ui-test.cjs && node commanders-ui-test.cjs && node border-ui-test.cjs && node follow-ui-test.cjs && node recovery-ui-test.cjs && node empire-ui-test.cjs && node verify.cjs && node look-test.cjs && node dominion-check.cjs && node officer-map-test.cjs && node officer-ui-test.cjs && node duel-ui-test.cjs && node sweep-ui-test.cjs && node armory-ui-test.cjs && node flight-ui-test.cjs && node recall-ui-test.cjs && node mission-ui-test.cjs && node cities-ui-test.cjs && node save-test.cjs && node emperor-test.cjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "three": "^0.180.0"
+  },
+  "private": true
+}

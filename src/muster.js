@@ -1,0 +1,57 @@
+// Strength is charged to the home roster even while troops follow the player.
+// Reinforcements reserve space at the destination until they arrive or turn back.
+export const kinds = ['spear', 'bow', 'shield', 'horse'];
+export const periods = { spear: 60, bow: 90, shield: 120, horse: 240 };
+export const cycleSeconds = 5 * 60;
+const targets = {
+  40: { spear: 12, bow: 10, shield: 10, horse: 8 },
+  15: { spear: 15, bow: 15, shield: 15, horse: 15 },
+  30: { spear: 9, bow: 8, shield: 7, horse: 6 },
+};
+// Only Chang'an has a mixed yard. Specialities belong to the site, not its owner.
+const specialties=['spear','shield','horse','bow','horse','shield','horse','horse','bow','shield','bow','spear','horse','horse','bow',
+  'bow','shield','horse','horse','spear','bow'];
+export const specialty=id=>specialties[id]||'spear';
+export const regular = u => (!u.campaign || u.enemy) && !u.elite && !u.borrowed &&
+  !u.watch && !u.patrol && !u.courtGeneral;
+export function rosterFor(t, army, enemies) {
+  const limit = t.id === 'capital' ? 40 : !t.owned && t.id === 6 ? 30 : 15;
+  const qty = { spear: 0, bow: 0, shield: 0, horse: 0 };
+  let count = 0,
+    waiting = 0,
+    fallen = 0;
+  for (const u of t.owned ? army.allies : enemies) {
+    if (!regular(u) || u.reserve) continue;
+    const local = (u.enemy ? u.camp : (u.base ?? 'capital')) === t.id;
+    if (!u.health) {
+      if (local && u.enemy) fallen++;
+      continue;
+    }
+    if (local) count++;
+    else if (!u.campaign && u.march?.to === t.id) waiting++;
+    else continue;
+    if (u.kind !== 'boss') qty[u.kind]++;
+  }
+  const room = Math.max(0, limit - count - waiting);
+  return { limit, mixed:t.id==='capital', count, waiting, qty, quota: targets[limit], room, fallen };
+}
+export function nextKind(s, kind, advance = false) {
+  if (!s.room) return null;
+  if(!s.mixed)return kind;
+  const i = kinds.indexOf(kind) + Number(advance);
+  for (let n = 0; n < kinds.length; n++) {
+    const k = kinds[(i + n) % kinds.length];
+    if (s.qty[k] < s.quota[k]) return k;
+  }
+  return null;
+}
+export function payroll(army) {
+  let amount = 0,
+    men = 0;
+  for (const u of army.allies)
+    if (u.health && regular(u)) {
+      amount += u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
+      men++;
+    }
+  return { amount, men };
+}

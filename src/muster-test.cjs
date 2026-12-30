@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const { Scene } = require('three');
+(async () => {
+  const { createBattle } = await import('./battle.js');
+  const { createSaveData } = await import('./save.js');
+  function make() {
+    const g = createBattle(
+      new Scene(),
+      { obstacles: [], things: [] },
+      { play() {} },
+      () => {},
+      () => {},
+    );
+    g.history.setRate(0);
+    const r = g.realm,
+      a = g.army,
+      t = r.towns.capital;
+    const talk = (town) => {
+      g.p.set(town.site.x, 0, town.site.z);
+      r.npc = { kind: 'recruiter', x: g.p.x, z: g.p.z, site: town.site, reach: 2 };
+    };
+    return { g, r, a, t, talk, codec: createSaveData(g) };
+  }
+  {
+    const { g, r, a, t, codec, talk } = make();
+    assert.deepEqual(r.wages(), { men: 30, amount: 37, remaining: 300 });
+    talk(t);
+    assert.equal(r.recruit('bow'), '');
+    assert.equal(r.coins, 125);
+    assert.equal(r.wages().amount, 38);
+    a.borrow(['horse', 'spear'], '借兵');
+    assert.equal(r.wages().men, 31);
+    a.returnBorrowed();
+    a.allies[0].following = true;
+    assert.equal(r.strength(t).count, 22);
+    g.time = 120;
+    r.step();
+    assert.equal(r.coins, 125);
+    const old = JSON.parse(codec.encode());
+    delete old.realm.payCycle;
+    old.realm.payAt = 121;
+    codec.apply(old);
+    assert.equal(r.wages().remaining, 181);
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(r.wages().remaining, 181);
+    g.time = 300.8;
+    r.step();
+    assert.equal(r.coins, 125);
+    const d = JSON.parse(codec.encode());
+    codec.apply(d);
+    assert.equal(r.payAt, 301);
+    g.time = 301;
+    r.step();
+    r.step();
+    assert.equal(r.coins, 87);
+    codec.apply(JSON.parse(codec.encode()));
+    r.step();
+    assert.equal(r.coins, 87);
+    g.time = 601;
+    r.step();
+    assert.equal(r.coins, 49);
+    r.coins = 5;
+    g.time = 901;
+    r.step();
+    assert.equal(r.coins, 0);
+    assert(r.news.some(e=>/不足/.test(e.message)));
+    const legacy = JSON.parse(codec.encode());
+    delete legacy.realm.payAt;
+    delete legacy.realm.payCycle;
+    legacy.army.training.forEach((x, i) => {
+      x.period = [45, 70, 95, 270][i];
+      x.next = g.time + x.period * 0.5;
+    });
+    codec.apply(legacy);
+    assert.equal(r.payAt, 1201);
+    assert.equal(t.drill, 0.5);
+    assert.equal(r.drillSeconds(t), 60);
+    console.log('OK recruitment, exemptions, payroll boundaries, shortfall and legacy clocks');
+  }
+  {
+    const { g, r, t, a, codec } = make();
+    const town = r.towns[0];
+    town.owned = true;
+    for (let i = 0; i < 12; i++) r.advanceSchool(town, 300);
+    assert.equal(r.dispatch('capital', 0, 3), '');
+    assert.equal(r.strength(town).waiting, 3);
+    assert(r.dispatch('capital', 0, 1));
+    r.advanceSchool(town, 300);
+    assert.equal(town.trained, 12);
+    for (const u of a.allies.filter((u) => u.march)) r.arrive(u);
+    assert.equal(r.strength(town).count, 15);
+    assert.equal(r.strength(t).count, 18);
+    a.allies.filter((u) => u.base === 0).forEach((u) => (u.following = true));
+    r.advanceSchool(town, 300);
+    assert.equal(r.strength(town).count, 15);
+    const lost = a.allies.find((u) => u.base === 0 && u.kind === 'spear');
+    a.damage(lost, 10000, 0);
+    r.advanceSchool(town, 5);
+    const fraction = town.drill;
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(town.drill, fraction);
+    r.advanceSchool(town, 300);
+    assert.equal(r.strength(town).count, 15);
+    for (let i = 0; i < 55; i++) r.advanceSchool(t, 300);
+    assert.equal(r.strength(t).count, 40);
+    assert.equal(r.strength(town).count, 15);
+    assert(codec.valid(JSON.parse(codec.encode())));
+    console.log('OK transport reservations, recall, casualties and transferred capital slots');
+  }
+  {
+    const { g, r, a, codec } = make();
+    for (const t of r.list.filter(t=>!t.owned)) {
+      for (let i = 0; i < 40; i++) r.advanceSchool(t, 400);
+      assert.equal(r.strength(t).count, t.id===6?30:15);
+    }
+    assert.equal(g.enemies.length, 273);
+    const e = g.enemies.at(-1);
+    a.damage(e, 10000, 0);
+    const city = r.towns[e.camp];
+    r.advanceSchool(city, 400);
+    assert.equal(r.strength(city).count, r.strength(city).limit-1);
+    g.time = 242;
+    a.step(1 / 60);
+    assert.equal(r.strength(city).count, r.strength(city).limit);
+    const fresh = make();
+    fresh.codec.apply(JSON.parse(codec.encode()));
+    assert.equal(fresh.g.enemies.length, 273);
+    assert.equal(fresh.r.strength(fresh.r.towns[0]).count, 15);
+    console.log('OK enemy rosters, 30 at headquarters, 15 per region, 48 separate patrols');
+  }
+  {
+    const { g, r, t, a, codec } = make();
+    for (const town of r.list) {
+      town.owned = true;
+      for (let i = 0; i < 45; i++) r.advanceSchool(town, 300);
+      const s = r.strength(town);
+      assert.equal(s.count, town === t ? 40 : 15);
+      if(town===t)assert.deepEqual(s.qty,s.quota);
+      else assert.equal(s.qty[town.training],15);
+    }
+    assert.equal(r.wages().men, 325);
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(a.allies.filter((u) => u.watch).length, 76);
+    assert.equal(r.wages().amount, 457);
+    assert.equal(a.alive, 325);
+    console.log('OK all twenty allied cities, 325 troops plus 76 sentries');
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

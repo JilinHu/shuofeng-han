@@ -1,0 +1,407 @@
+// Exercise the game simulation without a browser, renderer, scenery or audio.
+const assert = require('node:assert/strict');
+const T = require('three');
+
+async function main() {
+  const { createBattle, dist } = await import('./battle.js');
+  const { camps } = await import('./world.js');
+  const { createFrameLimit } = await import('./clock.js');
+  const dt = 1 / 60;
+
+  function check(name, run, obstacles = []) {
+    const g = createBattle(
+      new T.Scene(),
+      { obstacles, things: [] },
+      { play() {} },
+      () => {},
+      () => {},
+    );
+    function step(frames = 1, keys = {}) {
+      for (let i = 0; i < frames; i++) {
+        g.move(dt, keys);
+        g.draw(dt);
+      }
+    }
+    run(g, g.army, step);
+    console.log('OK', name);
+  }
+
+  // Move one regular opponent to an empty stretch of plain for controlled contact.
+  function opponent(g, kind, gap) {
+    const e = g.enemies.find((a) => a.kind === kind && !a.patrol);
+    e.home.copy(g.p);
+    e.home.z -= gap;
+    e.pos.copy(e.home);
+    e.yaw = 0;
+    return e;
+  }
+
+  check('Fourteen enemy bases, 231 opponents, 21 selectable soldiers', (g, army) => {
+    assert.equal(camps.length, 21);
+    assert.equal(g.enemies.length, 231);
+    for (const camp of camps.filter(c=>!c.han)) {
+      const troops = g.enemies.filter((e) => e.camp === camp.id && !e.patrol);
+      const leaders = troops.filter((e) => e.kind === 'boss');
+      assert.equal(leaders.length, 1);
+      assert.equal(leaders[0].name, camp.boss);
+      const soldiers=g.realm.soldiers(g.realm.towns[camp.id]);
+      assert(soldiers.length>0);
+      assert(soldiers.every(e=>e.kind===g.realm.towns[camp.id].training && e.health>0 && e.health<leaders[0].health));
+    }
+    assert.equal(army.allies.filter(u=>!u.watch&&!u.officer).length, 27);
+    assert.equal(army.allies.filter(u=>u.officer).length, 3);
+    assert.equal(army.followers, 0);
+    for (const a of army.allies) {
+      army.select(a);
+      assert.ok(army.selected === a);
+    }
+    army.select(g.enemies[0]);
+    assert.equal(army.selected, null);
+  });
+
+  check('E joins and leaves, F gathers in the capital, 1 charges, 2 fires arrows, 3 recalls', (g, army, step) => {
+    g.p.set(15, 0, 8);
+    const bow = army.allies.find((a) => a.kind === 'bow');
+    bow.pos.copy(g.p);
+    bow.pos.z -= 2;
+    bow.home.copy(bow.pos);
+    for (const expected of [true, false]) {
+      army.select(bow);
+      step();
+      assert.ok(g.target?.unit === bow);
+      g.interact();
+      assert.equal(bow.following, expected);
+      assert.equal(army.followers, Number(expected));
+    }
+    army.orderTroops(4);
+    assert.equal(army.order, 'follow');
+    assert.equal(army.followers, 21);
+    assert.ok(army.allies.every((a) => a.following === (!a.watch && !a.officer && a.base !== 20)));
+    const target = opponent(g, 'spear', 15);
+    target.stun = 3;
+    army.orderTroops(1);
+    assert.equal(army.order, 'charge');
+    army.orderTroops(2);
+    assert.equal(bow.mode, 'draw');
+    assert.ok(army.volleyAt > g.time);
+    step(45);
+    assert.ok(army.arrows.some((arrow) => arrow.commanded && arrow.shooter === bow));
+    step(45);
+    assert.ok(army.hits && target.health < target.maxHP);
+    army.orderTroops(3);
+    assert.equal(army.order, 'hold');
+    assert.equal(army.followers, 0);
+    assert.ok(army.allies.every((a) => !a.following));
+  });
+
+  check('The outpost forms a three-by-three column and advances on the gate', (g, army) => {
+    for (let i = 0; i < 100 * 60 && !army.raid; i++) g.move(dt, {});
+    const group = g.enemies.filter((e) => e.raid);
+    assert.equal(group.length, 9);
+    assert.ok(group.every((e) => e.camp === 0 && e.kind !== 'boss'));
+    for (const axis of ['x', 'z']) assert.equal(new Set(group.map((e) => e.raid[axis])).size, 3);
+    const before = group.map((e) => e.pos.z);
+    for (let i = 0; i < 14 * 60; i++) g.move(dt, {});
+    assert.ok(group.filter((e, i) => e.pos.z > before[i]).length > group.length / 2);
+  });
+
+  check('Front < flank < rear damage, shield blocks only from the front', (g, army) => {
+    const hit = (kind, angle) => {
+      const a = g.enemies.find((e) => e.kind === kind && e.health === e.maxHP);
+      const before = a.health;
+      army.damage(a, 80, a.yaw + angle);
+      return { damage: before - a.health, arc: a.lastArc, mode: a.mode };
+    };
+    const front = hit('bow', Math.PI);
+    const flank = hit('bow', Math.PI / 2);
+    const rear = hit('bow', 0);
+    assert.deepEqual([front.arc, flank.arc, rear.arc], ['front', 'side', 'rear']);
+    assert.ok(0 < front.damage && front.damage < flank.damage && flank.damage < rear.damage);
+    const block = hit('shield', Math.PI);
+    assert.equal(block.mode, 'guard');
+    assert.ok(block.damage < front.damage / 4);
+    assert.equal(hit('shield', 0).damage, rear.damage);
+    assert.equal(army.blocks, 1);
+  });
+
+  check('Sequential school, slower classes, and 40-soldier limit', (g,army)=>{
+    const t=g.realm.towns.capital;
+    g.history.setRate(0);
+    const schedule=['spear','bow','shield','horse'];
+    for(let i=0;i<4;i++){
+      assert.equal(t.training,schedule[i]);
+      const span=[60,90,120,240][i];
+      g.realm.advanceSchool(t,span-.01);
+      assert.equal(army.raised,i);
+      g.realm.advanceSchool(t,.02);
+      assert.equal(army.raised,i+1);
+    }
+    for(let j=0;j<30;j++)g.realm.advanceSchool(t,300);
+    assert.equal(army.regularAlive,40);
+    assert.equal(army.raised,19);
+    assert.deepEqual(g.realm.strength(t).qty,{spear:12,bow:10,shield:10,horse:8});
+  });
+
+  check('Regular and boss deaths, delayed respawns, protected spawn radius', (g, army) => {
+    const [soldier, boss] = ['spear', 'boss'].map((kind) =>
+      g.enemies.find((e) => e.kind === kind && !e.patrol),
+    );
+    g.enemies.splice(0, g.enemies.length, soldier, boss);
+    for (const a of g.enemies) {
+      army.damage(a, 5000, a.yaw);
+      assert.equal(a.mode, 'dead');
+      assert.equal(a.health, 0);
+    }
+    assert.equal(g.kills, 2);
+    for (const [a, seconds] of [
+      [soldier, ({spear:60,bow:90,shield:120,horse:240})[soldier.kind]],
+      [boss, 160],
+    ]) {
+      assert.equal(a.respawn, seconds);
+      while (g.time + dt < seconds) g.move(dt, {});
+      assert.equal(a.health, 0);
+      g.p.copy(a.home);
+      g.move(dt, {});
+      assert.equal(a.health, 0, 'Enemy reappeared inside the player');
+      g.p.set(200, 0, 0);
+      g.move(dt, {});
+      assert.equal(a.health, a.maxHP);
+      assert.equal(a.mode, 'idle');
+    }
+  });
+
+  check('Arrows match WASD without turning the walking camera', (g, army, step) => {
+    function walk(...inputs) {
+      g.reset();
+      g.p.set(200, 0, 0);
+      g.angle = 0.73;
+      const pitch = g.pitch;
+      for (const keys of inputs) step(15, keys);
+      assert.equal(g.angle, 0.73);
+      assert.equal(g.pitch, pitch);
+      return g.p.toArray();
+    }
+    for (const [arrow, key] of [
+      ['Up', 'W'],
+      ['Down', 'S'],
+      ['Left', 'A'],
+      ['Right', 'D'],
+    ]) {
+      const move = walk({ ['Arrow' + arrow]: true });
+      assert.notDeepEqual(move, [200, 0, 0]);
+      assert.deepEqual(move, walk({ ['Key' + key]: true }));
+    }
+    assert.deepEqual(walk({ ArrowUp: true, KeyD: true }), walk({ KeyW: true, KeyD: true }));
+    assert.deepEqual(walk({ ArrowLeft: true, KeyD: true }), [200, 0, 0]);
+    const both = { ArrowUp: true, KeyW: true };
+    for (const held of [{ KeyW: true }, { ArrowUp: true }])
+      assert.deepEqual(walk(both, held), walk({ KeyW: true }, { KeyW: true }));
+  });
+
+  check('Holding arrows during mounting and strafing matches WASD', (g, army, step) => {
+    function ride(forward, right, back) {
+      g.reset();
+      g.interact();
+      step(165, { [forward]: true });
+      assert.ok(g.ride);
+      step(22, { [forward]: true, [right]: true });
+      step(35, { [back]: true });
+      return [g.p.x, g.p.z, g.facing, g.angle, g.pitch, g.speed];
+    }
+    assert.deepEqual(ride('ArrowUp', 'ArrowRight', 'ArrowDown'), ride('KeyW', 'KeyD', 'KeyS'));
+  });
+
+  check('Mounted strafing uses the view even when the horse faces away', (g, army, step) => {
+    const horse = g.horse.root;
+    horse.position.set(200, 0, 0);
+    horse.rotation.y = 1.13;
+    g.p.set(201.6, 0, 0);
+    g.angle = -0.83;
+    g.pitch = 0.29;
+    g.interact();
+    step(160);
+    assert.ok(g.ride);
+    assert.equal(g.angle, -0.83);
+    assert.equal(g.pitch, 0.29);
+    const yaw = g.facing;
+    g.angle += 1.17;
+    const view = g.angle;
+    const right = new T.Vector3(Math.cos(view), 0, Math.sin(view));
+    const forward = new T.Vector3(Math.sin(view), 0, -Math.cos(view));
+    for (const [keys, sign] of [
+      [{ KeyA: true }, -1],
+      [{ ArrowRight: true }, 1],
+      [{ jx: -1 }, -1],
+    ]) {
+      const p = g.p.clone();
+      step(110, keys);
+      const d = g.p.clone().sub(p);
+      assert.ok(sign * d.dot(right) > 3 && Math.abs(d.dot(forward)) < 1e-6);
+      assert.equal(g.angle, view);
+      assert.equal(g.facing, yaw);
+      assert.ok(horse.position.equals(g.p));
+      step(25, { Space: true });
+      assert.equal(g.speed, 0);
+    }
+    const p = g.p.clone();
+    step(60, { KeyA: true, KeyD: true });
+    assert.ok(g.p.equals(p));
+    step(90, { KeyD: true, KeyW: true });
+    assert.ok(g.velocity.dot(forward) > 4 && g.speed <= 6.21);
+    assert.ok(Math.abs(g.velocity.dot(forward) - g.velocity.dot(right)) < 1e-6);
+    assert.ok(Math.cos(g.facing - Math.atan2(g.velocity.x, g.velocity.z)) > 0.999);
+    step(45, { Space: true });
+    assert.ok(g.speed < 0.1);
+    g.dismount();
+    step(135);
+    assert.ok(!g.ride && !g.transfer && !g.speed);
+    assert.equal(g.angle, view);
+    assert.equal(g.pitch, 0.29);
+  });
+
+  check('Every direction matches walking from frame one, independent of saddle yaw', (g, army, step) => {
+    g.p.set(200, 0, 0);
+    const fixture = g.playerSave.snapshot();
+    for (const yaw of [0, 1.7, Math.PI + 0.31]) {
+      for (const keys of [
+        { KeyW: true }, { KeyS: true }, { KeyA: true }, { KeyD: true },
+        { ArrowUp: true, KeyD: true }, { ArrowDown: true, KeyA: true },
+        { KeyW: true, KeyA: true, ShiftLeft: true }, { KeyS: true, KeyD: true },
+        { jx: -0.24, jy: 0.62 }, { jx: 0.8, jy: -0.6 },
+      ]) {
+        function path(ride) {
+          g.playerSave.restore({ ...fixture, ride, yaw, facing: yaw, horse: ride ? fixture.pos : fixture.horse });
+          const out = [];
+          for (let i = 0; i < 24; i++) {
+            const angle = 0.31 + (i >= 6 ? Math.PI / 2 : 0) + (i > 12 ? i * 0.045 : 0);
+            g.angle = angle;
+            g.move(dt, keys);
+            assert.equal(g.angle, angle);
+            assert.ok(g.speed > 0);
+            out.push(g.velocity.clone().normalize());
+          }
+          return out;
+        }
+        const foot = path(false), mounted = path(true);
+        for (let i = 0; i < foot.length; i++)
+          assert.ok(foot[i].dot(mounted[i]) > 0.999999, JSON.stringify({ yaw, keys, i }));
+      }
+    }
+  });
+
+  check(
+    'Mounted side step stops at solid props and can reverse',
+    (g, army, step) => {
+      const horse = g.horse.root;
+      horse.position.set(200, 0, 0);
+      horse.rotation.y = Math.PI;
+      g.p.set(198.4, 0, 0);
+      g.interact();
+      step(160);
+      assert.ok(g.ride);
+      step(100, { KeyD: true });
+      assert.ok(g.p.x > 200.7 && g.p.x <= 201.051 && g.speed < 0.01);
+      step(45, { KeyA: true });
+      assert.ok(g.p.x < 200);
+    },
+    [{ x: 202, z: 0, w: 0.5, d: 3, h: 2 }],
+  );
+
+  check('W moves forward, both planted feet travel backwards relative to the hips', (g, army, step) => {
+    const feet = ['foot1', 'foot-1'].map((name) => ({
+      bone: g.hero.root.getObjectByName(name),
+      stance: 0,
+      swing: 0,
+    }));
+    const start = g.p.z;
+    for (let i = 0; i < 100; i++) {
+      step(1, { KeyW: true });
+      for (const f of feet) {
+        const p = f.bone.getWorldPosition(new T.Vector3());
+        const offset = p.z - g.p.z;
+        if (i > 20) {
+          if (p.y < 0.11 && f.last.y < 0.11 && offset > f.offset && Math.abs(p.z - f.last.z) < 0.01)
+            f.stance++;
+          if (p.y > 0.18 && offset < f.offset) f.swing++;
+        }
+        f.last = p;
+        f.offset = offset;
+      }
+    }
+    assert.ok(g.p.z < start - 3 && Math.cos(g.facing) < -0.95);
+    for (const f of feet) assert.ok(f.stance > 20 && f.swing > 12, f.bone.name);
+  });
+
+  check('Thrust hits once after windup', (g, army, step) => {
+    g.p.set(200, 0, 0);
+    const e = opponent(g, 'bow', 2);
+    step(12, { KeyJ: true });
+    assert.equal(e.health, e.maxHP);
+    step(8);
+    const remaining = e.health;
+    assert.ok(remaining > 0 && remaining < e.maxHP);
+    step(25);
+    assert.equal(e.health, remaining);
+  });
+
+  for (const front of [true, false]) {
+    check(
+      'Player guard ' + (front ? 'stops a frontal strike' : 'leaves the back exposed'),
+      (g, army, step) => {
+        g.p.set(200, 0, 0);
+        const e = opponent(g, 'spear', 2);
+        if (!front) g.angle = Math.PI;
+        step(33, { KeyK: true });
+        assert.ok(g.guard);
+        if (front) assert.ok(g.health === 100 && g.energy < 92 && e.stun > g.time);
+        else assert.ok(g.health < 100);
+      },
+    );
+  }
+
+  let trampleDamage;
+  for (const charge of [false, true]) {
+    check('Mount, ' + (charge ? 'lance charge' : 'trample') + ', brake, dismount', (g, army, step) => {
+      const horse = g.horse.root;
+      horse.position.set(200, 0, 0);
+      horse.rotation.y = Math.PI;
+      g.p.set(201.6, 0, 0);
+      assert.equal(g.findTarget()?.kind, 'horse');
+      g.interact();
+      assert.ok(g.transfer?.up);
+      step(140);
+      assert.ok(g.ride && !g.transfer && g.hero.root.position.y > 1.3);
+      const e = opponent(g, 'spear', 12);
+      e.stun = g.time + 4;
+      const keys = { KeyW: true, KeyK: charge };
+      step(7, keys);
+      assert.equal(g.charging, false);
+      for (let i = 0; i < 150 && e.health === e.maxHP; i++) step(1, keys);
+      assert.ok(e.health < e.maxHP && e.vel.z < 0);
+      assert.equal(g.charging, charge);
+      assert.ok(g.speed > 4 && dist(g.p, horse.position) < 0.001);
+      const damage = e.maxHP - e.health;
+      if (charge) assert.ok(damage > trampleDamage);
+      else trampleDamage = damage;
+      step(43, { Space: true });
+      assert.ok(!g.charging && g.speed < 0.1);
+      g.dismount();
+      step(125);
+      assert.ok(!g.ride && !g.transfer && dist(g.p, horse.position) > 1.2);
+    });
+  }
+
+  for (const hz of [60, 90, 120, 144, 240]) {
+    const clock = createFrameLimit();
+    let count = 0;
+    for (let frame = 0; frame < hz * 10; frame++) count += Number(clock.due((1000 * frame) / hz));
+    assert.equal(count, 600, hz + ' Hz display');
+    assert.ok(clock.due(20000) && !clock.due(20001));
+  }
+  console.log('OK 60 fps cap');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
