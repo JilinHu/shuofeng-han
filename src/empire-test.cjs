@@ -1,0 +1,61 @@
+const assert=require('node:assert/strict');
+const {Scene}=require('three');
+(async()=>{
+ const {createBattle}=await import('./battle.js');
+ const {createSaveData}=await import('./save.js');
+ const {roads,bounds}=await import('./terrain.js');
+ const {seats,cities}=await import('./geography.js');
+ const {seaAt}=await import('./provinces.js');
+ function make(){
+   const g=createBattle(new Scene(),{obstacles:[],things:[]},{play(){}},()=>{},()=>{});
+   return {g,codec:createSaveData(g)};
+ }
+ const {g,codec}=make();
+ assert.equal(bounds.x,920);
+ for(const s of [...seats,...cities]){
+   assert(!seaAt(s.x,s.z),s.name+' 位于海上');
+   assert(roads.some(r=>r.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<2)),s.name+' 无路');
+ }
+ const r=g.realm;
+ for(const kind of ['horse','bow','shield','spear'])assert.equal(r.drillSeconds({training:kind,owned:true}),r.drillSeconds({training:kind,owned:false}));
+ assert.equal(g.enemies.length,231);assert.equal(r.list.length,20);
+ const old=JSON.parse(codec.encode());
+ old.realm.towns.length=7;delete old.realm.campaigns;old.army.enemies.length=82;
+ old.army.allies.length=21;old.realm.hired=[];
+ old.history.secondsPerYear=72;old.history.elapsed=36;
+ assert(codec.valid(old));codec.apply(old);assert.equal(r.hired.size,0);
+ assert.equal(g.history.progress,.5);assert.equal(g.enemies.length,231);assert.equal(r.list.length,20);
+ assert(codec.valid(JSON.parse(codec.encode())));
+ console.log('OK geography, equal drills, migration');
+ for(const year of [129,121,119]){
+   const {g,codec}=make();
+   g.history.step((141-year)*288);
+   g.history.setRate(0);
+   g.realm.step();
+   const stats=g.realm.campaigns;
+   const cols=stats.active();
+   assert.equal(cols.length,year===119?2:1);
+   const start=cols.map(t=>t.lead.pos.clone());
+   const initial=cols.map(t=>t.enemy[0].pos.clone());
+   const contact=new Set(),loss=new Set();
+   for(let i=0;i<120*15;i++){
+     g.time+=1/15;g.army.step(1/15);g.realm.step();
+     if(i===80){
+       stats.active().forEach((t,j)=>{
+         assert(t.lead.pos.distanceTo(start[j])>4);
+         assert(t.enemy[0].pos.distanceTo(initial[j])>3);
+       });
+       stats.track(cols[0].id);
+       const snap=JSON.parse(codec.encode());assert(codec.valid(snap));codec.apply(snap);
+       assert.equal(stats.active().length,cols.length);assert.equal(g.waypoint.column,cols[0].id);
+     }
+     if(i%15===0)for(const t of stats.active()){
+       if(t.phase==='交战')contact.add(t.id);
+       if(t.enemy.some(e=>e.health<e.maxHP)||t.friendly.some(e=>e.health<e.maxHP))loss.add(t.id);
+     }
+   }
+   console.log(year,stats.snapshot(),contact,loss);
+   assert.equal(contact.size,cols.length);assert.equal(loss.size,cols.length);
+   assert(codec.valid(JSON.parse(codec.encode())));
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,9 @@
+node_modules/
+src/test.html
+/outputs/
+*.log
+*.zip
+.env
+.env.*
+.DS_Store
+Thumbs.db
