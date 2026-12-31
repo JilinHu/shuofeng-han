@@ -125,9 +125,9 @@ async function main() {
     start();
     reload();
     charge(1,strike(),[0,145],true);
-    charge(2,strike(-.32),[20,0]);
+    charge(2,strike(-.32),[25,0]);
     charge(3,strike(.10),[0,106]);
-    charge(4,null,[20,0]);
+    charge(4,null,[25,0]);
     reload();
     charge(5,strike(),[0,foe().health]);
     assert.deepEqual(state().score,[3,2]);
@@ -139,10 +139,10 @@ async function main() {
   {
     const {start,charge,state,until,reload,foe}=fixture('卫青');
     start();
-    charge(1,null,[70,0]);
-    charge(2,strike(.32),[70,0]);
+    charge(1,null,[140,0]);
+    charge(2,strike(.32),[140,0]);
     charge(3,strike(),[0,145]);
-    charge(4,strike(-.32),[70,0]);
+    charge(4,strike(-.32),[140,0]);
     charge(5,strike(),[0,145]);
     assert.deepEqual(state().score,[2,3]);
     reload();
@@ -154,8 +154,8 @@ async function main() {
     const {start,charge,until,foe}=fixture('卫青');
     start();
     for(let i=1;i<=3;i++)charge(i,strike(),[0,145]);
-    charge(4,null,[70,0]);
-    charge(5,null,[70,foe().health]);
+    charge(4,null,[140,0]);
+    charge(5,null,[140,foe().health]);
     until(()=>!foe().health);
   }
   for (const name of ['player', '李广']) {
@@ -188,10 +188,10 @@ async function main() {
       const fallen = g.p.clone();
       until(() => !g.dead);
       assert(g.p.distanceTo(fallen)<0.001);
-      assert.equal(g.health, 100);
+      assert.equal(g.health, 125);
     } else {
       assert(mine()===rider&&!mine().health&&g.army.allies.includes(rider));
-      assert.equal(g.health,100);
+      assert.equal(g.health,125);
       assert(mine().respawn>g.time+175);
       g.time=mine().respawn+0.5;g.realm.step();
       assert.equal(mine().base,'capital');

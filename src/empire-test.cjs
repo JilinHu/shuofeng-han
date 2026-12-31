@@ -48,6 +48,30 @@ const {Scene}=require('three');
    assert(codec.valid(JSON.parse(codec.encode())));
    console.log('OK Longcheng history survives loss of detachment and legacy reload');
  }
+ {
+   const {g,codec}=make(),r=g.realm;
+   g.history.step(20*288);
+   g.history.setRate(0);
+   r.step();
+   const col=r.campaigns.active()[0], town=r.towns[col.foe];
+   assert.equal(col.lead.commander,'霍去病');
+   assert.equal(col.lead.maxHP,750);
+   col.lead.pos.set(-118,0,-159);
+   for(const e of col.enemy)g.army.damage(e,99999,e.yaw);
+   r.campaigns.step();
+   assert(!town.owned);
+   codec.apply(codec.snapshot());
+   assert.equal(r.campaigns.active()[0].phase,'攻城');
+   for(const e of g.enemies)if(e.camp===town.id)g.army.damage(e,99999,e.yaw);
+   for(let i=0;i<600&&!town.owned;i++){
+     g.time+=1/20;g.army.step(1/20);r.step();
+   }
+   assert(town.owned);
+   assert(!r.campaigns.active().length);
+   codec.apply(codec.snapshot());
+   assert(r.towns[1].owned);
+   console.log('OK Huo survives reload, marches into Qilian and holds the objective');
+ }
  for(const year of [129,121,119]){
    const {g,codec}=make();
    g.history.step((141-year)*288);

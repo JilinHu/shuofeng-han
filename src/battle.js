@@ -35,6 +35,7 @@ export const actions = {
   post: '察看军旗',
   tent: '搜寻补给',
 };
+const playerMaxHP = 125;
 export function createBattle(scene, level, audio, say, burst, bows = null) {
   const hero = createWarrior(false),
     horse = createHorse(),
@@ -60,7 +61,8 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       return !!walkHome;
     },
     time: 0,
-    health: 100,
+    maxHP: playerMaxHP,
+    health: playerMaxHP,
     energy: 100,
     kills: 0,
     buff: 0,
@@ -249,7 +251,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     hp.set(1.91, 0, 9.51);
     horse.root.rotation.y = pi + 0.077;
     Object.assign(g, {
-      health: 100,
+      health: playerMaxHP,
       energy: 100,
       angle: 0,
       pitch: 0.135,
@@ -531,7 +533,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
         say('战鼓齐鸣 · 40 秒内长矛伤害提高');
         break;
       case 'well':
-        g.health = 100;
+        g.health = playerMaxHP;
         g.energy = 100;
         audio.play('drink');
         say('饮水休整 · 气血与体力已恢复');
@@ -539,7 +541,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       case 'supply':
       case 'wagon':
       case 'tent':
-        g.health = min(100, g.health + 45);
+        g.health = min(playerMaxHP, g.health + 45);
         g.energy = 100;
         it.until = t + 20;
         audio.play('pickup');
@@ -779,7 +781,8 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
   function revive() {
     // Keep the live army and its orders intact when the hero gets back up.
     g.dead = g.stun = 0;
-    g.health = g.energy = 100;
+    g.health = playerMaxHP;
+    g.energy = 100;
     g.reviveUntil = g.time + 2;
     p.y = vy = 0;
     tired = false;
@@ -1142,6 +1145,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       const m = g.transfer;
       return {
         ...pick(g, fields),
+        maxHP: playerMaxHP,
         reviveUntil: g.reviveUntil,
         gear: gear.snapshot(),
         gates:g.siege.snapshot(),
@@ -1196,7 +1200,8 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
         ]) ||
         s.time < 0 ||
         s.health < 0 ||
-        s.health > 100 ||
+        (s.maxHP !== undefined && s.maxHP !== playerMaxHP) ||
+        s.health > (s.maxHP ?? 100) ||
         s.energy < 0 ||
         s.energy > 100 ||
         !Number.isSafeInteger(s.kills) ||
@@ -1260,6 +1265,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       g.siege.restore(s.gates);
       cancelSweep();
       Object.assign(g, pick(s, fields), {
+        health: s.maxHP === undefined ? Math.round(s.health * playerMaxHP / 100) : s.health,
         reviveUntil: s.reviveUntil ?? 0,
         ride: s.ride,
         target: null,

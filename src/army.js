@@ -39,12 +39,16 @@ const canReturn = a => a.enemy && (a.watch || a.patrol || a.kind==='boss');
 const general = a => a.kind === 'boss' || a.officer || a.courtGeneral ||
   (a.campaign && a.commander && !a.commander.endsWith('部'));
 const rationFactor = a => a.rationUntil ? 1.1 : 1;
-const generalPower = a => (general(a) ? 1.4 : 1) * rationFactor(a);
+// Only the named commander gets this bonus, never a loan or a proxy column.
+const hanGeneral = a => a.kind!=='boss' && general(a);
+const renown = a => !hanGeneral(a) ? 1 :
+  a.commander==='卫青' || a.commander==='霍去病' ? 2 : 1.2;
+const generalPower = a => (general(a) ? 1.4 : 1) * renown(a) * rationFactor(a);
 function unitHP(a, fed = false, legacy = false) {
   const base = hp[a.kind] + (a.kind === 'boss' ? a.camp * 60 : 0) +
-    (fed ? 35 : 0) + (a.elite ? 95 : a.officer ? 85 : 0);
-  const total = !legacy && general(a) ? Math.round(base * 1.5) : base;
-  return Math.round(total * rationFactor(a));
+    (fed ? 35 : 0) + (a.elite ? 95 : (legacy ? a.officer : hanGeneral(a)) ? 85 : 0);
+  const total = legacy !== true && general(a) ? Math.round(base * 1.5) : base;
+  return Math.round(total * (legacy ? 1 : renown(a)) * rationFactor(a));
 }
 function rescaleHealth(a, total) {
   if (a.maxHP === total) return;
@@ -170,6 +174,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     validateSave,
     restore,
     combat: false,
+    underBowFire: id => bowThreats.has(id),
     blocks: 0,
     shotCount: 0,
     raised: 0,
@@ -429,6 +434,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     return survivors;
   }
   function reset() {
+    bowThreats.clear();
+    nextSearch = -1;
     column.reset();
     allies.length = 0;
     enemies.length = 0;
@@ -774,6 +781,31 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     enemies[slot]=e;
     return e;
   }
+  // Only alert the post under attack. Do not redirect passing columns or the player's escort.
+  const bowThreats = new Map();
+  function scanArchers() {
+    bowThreats.clear();
+    for (const e of enemies) {
+      if (!e.health || e.kind!=='bow' || e.dueling || e.campaign) continue;
+      const victim = e.lock || e.target;
+      let id = e.march?.to;
+      if (id == null && victim === g) id = g.realm.home()?.id;
+      else if (id == null && victim && !victim.following && !victim.march && !victim.fieldPost)
+        id = victim.base ?? 'capital';
+      const t = g.realm?.towns[id];
+      if (!t?.owned || sq(e.pos,t.site)>48**2) continue;
+      if (!bowThreats.has(id)) bowThreats.set(id,[]);
+      bowThreats.get(id).push(e);
+    }
+  }
+  function localThreats(a) {
+    if (!bowThreats.size || a.enemy || a.following || a.march || a.campaign || a.fieldPost ||
+        a.reserve || a.elite || a.courtGeneral || a.borrowed) return null;
+    const id=a.base ?? 'capital';
+    const town=g.realm.towns[id];
+    if(!town?.owned || sq(a.pos,town.site)>55**2)return null;
+    return bowThreats.get(id);
+  }
   function closest(a, list, range) {
     let target = null,
       best = range * range,
@@ -807,7 +839,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       // Unit matchups precede facing and active blocks, on both sides.
       if (armor && (source === 'field' || source === 'arrow')) raw *= 0.5;
       if (a.kind === 'horse' && source === 'spear') raw *= 1.5;
-      raw = scaledDamage(raw * (a.elite ? 0.76 : a.officer ? 0.86 : 1), arc, personal);
+      raw = scaledDamage(raw * (a.elite ? 0.76 : hanGeneral(a) ? 0.86 : 1), arc, personal);
     }
     a.lastArc = arc;
     const ready = t >= a.guardAt && t >= a.stun && a.mode !== 'thrust' && a.mode !== 'draw';
@@ -936,7 +968,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   }
   function weapon(a) {
     if (a.enemy) return generalPower(a);
-    return generalPower(a) * (a.elite ? 1.47 : a.officer ? 1.34 : 1) * (1 + (g.realm?.tactics(a) || 0));
+    return generalPower(a) * (a.elite ? 1.47 : hanGeneral(a) ? 1.34 : 1) * (1 + (g.realm?.tactics(a) || 0));
   }
   function attack(a, dt) {
     const t = g.time - a.since,
@@ -1176,6 +1208,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     let enemy = a.enemy,
       range = g.parley?.engaging(a) ? 76 : horse ? 24 : a.kind === 'bow' ? 30 : 16;
+    const threats=localThreats(a);
     const returning = a.march?.mission === '回銮';
     if (returning) a.target = null;
     else if (t >= a.nextThink || (a.target && !a.target.health)) {
@@ -1202,11 +1235,17 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       }
       if (a.watch && !g.parley?.engaging(a) && a.target && sq(point(a.target), camps[enemy ? a.camp : a.base]) > 21 ** 2)
         a.target = null;
+      // Keep fighting immediate threats. Otherwise break the normal guard radius for besieging bows.
+      if (threats && (!a.target || sq(a.target.pos,q)>6**2)) {
+        const bow = closest(a, threats, a.kind==='bow' ? 29 : Infinity);
+        if (bow && (a.kind!=='bow' || !blockedPath?.(q,bow.pos))) a.target=bow;
+      }
       a.nextThink = t + 0.14;
     }
     const target = a.target;
     a.active = !!target;
-    if (target || (a.following && !a.officer) || a.raid)
+    const intercept=target && threats?.includes(target) && a.kind!=='bow';
+    if ((target && !intercept) || (a.following && !a.officer) || a.raid)
       a.destination = null;
     const startX = q.x,
       startZ = q.z;
@@ -1224,6 +1263,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       if (horse && a.retreat > t) {
         a.slot.set(q.x + sin(a.escape) * 4, 0, q.z + cos(a.escape) * 4);
         steer(a, a.slot, 6.6, 0.2, dt);
+      } else if (intercept && (obstructed || d>r*.9)) {
+        toPost(a,pos,horse ? 9.8 : 4.05,dt);
       } else if (obstructed) steer(a, pos, horse ? 8 : 3.7, 0.8, dt);
       else if (d > r * 0.9) steer(a, pos, charging(a) ? 15.5 : horse ? 9.8 : 4.05, r * 0.85, dt);
       else {
@@ -1332,6 +1373,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     missiles();
     if (t > nextSearch) {
       nextSearch = t + 0.15;
+      scanArchers();
       let best = 42 ** 2;
       army.nearCamp = null;
       army.chief = null;
@@ -1343,7 +1385,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       if (army.nearCamp) army.chief = enemies.find((e) => e.kind === 'boss' && e.camp === army.nearCamp.id);
       army.localTarget = closest(g, enemies, 45);
       army.combat = !!army.localTarget && sq(g.p, army.localTarget.pos) < 29 ** 2;
-      army.danger = enemies.some((e) => e.health && e.pos.z > -25 && abs(e.pos.x) < 18);
+      army.danger = bowThreats.has('capital') || enemies.some((e) => e.health && e.pos.z > -25 && abs(e.pos.x) < 18);
     }
     for (const list of [allies, enemies])
       for (const a of list) {
@@ -1364,7 +1406,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         ) {
           if (a.wake > t) continue;
           a.wake = t + 0.23;
-          if (!closest(a, a.enemy ? allies : enemies, 32)) {
+          if (!localThreats(a) && !closest(a, a.enemy ? allies : enemies, 32)) {
             watchStep(a, 0.23);
             a.phase += (tau * 0.23 * a.speed) / 1.85;
             continue;
@@ -1383,7 +1425,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         ) {
           if (a.wake > t) continue;
           a.wake = t + 0.23;
-          if (!closest(a, enemies, 34)) {
+          if (!localThreats(a) && !closest(a, enemies, 34)) {
             a.speed = 0;
             change(a, 'idle');
             continue;
@@ -1694,7 +1736,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
             u.name !== undefined ||
             typeof u.kind !== 'string' ||
             !Object.hasOwn(trainingTimes, u.kind) ||
-            (u.maxHP !== unitHP(u,s.provisions) && u.maxHP !== unitHP(u,s.provisions,true)) ||
+            (u.maxHP !== unitHP(u,s.provisions) && u.maxHP !== unitHP(u,s.provisions,true) && u.maxHP !== unitHP(u,s.provisions,'previous')) ||
             (!u.aux && (u.elite || u.officer || u.contract))
           )
             return false;
@@ -1790,6 +1832,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     army.raid = !!raiders.length;
     volleyReport = s.volleyReport;
     arrowSound = s.arrowSound;
+    bowThreats.clear();
     nextSearch = -1;
     army.nearCamp = army.chief = army.localTarget = null;
     army.combat = army.danger = false;

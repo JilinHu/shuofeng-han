@@ -51,13 +51,18 @@ const {Scene}=require('three');
     while(h.bc>129)h.advanceToEvent();
     r.step();
     const lead=r.campaigns.active()[0].lead;
-    assert.equal(lead.maxHP,248);
-    lead.health=124;
+    assert.equal(lead.maxHP,750);
+    const previous=JSON.parse(codec.encode());
+    const oldLead=previous.army.allies.find(u=>u.commander==='卫青');
+    Object.assign(oldLead,{maxHP:248,health:124});
+    codec.apply(previous);
+    assert.equal(r.campaigns.active()[0].lead.health,375);
     talk();
     assert.equal(r.hire('卫青'),'');
-    assert.deepEqual([lead.commander,lead.health,lead.maxHP],['卫青部',83,165]);
+    const proxy=r.campaigns.active()[0].lead;
+    assert.deepEqual([proxy.commander,proxy.health,proxy.maxHP],['卫青部',83,165]);
     codec.apply(JSON.parse(codec.encode()));
-    assert.equal(r.hired.get('卫青').maxHP,350);
+    assert.equal(r.hired.get('卫青').maxHP,700);
     console.log('OK hiring a campaign commander updates the old column before saving');
   }
   {

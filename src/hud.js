@@ -255,7 +255,7 @@ export function createHud(g, level, town) {
     }
     if (hp !== g.health) {
       hp = g.health;
-      $('hp').style.transform = 'scaleX(' + hp / 100 + ')';
+      $('hp').style.transform = 'scaleX(' + hp / g.maxHP + ')';
       text('health', String(hp));
     }
     let n = Math.round(g.energy);

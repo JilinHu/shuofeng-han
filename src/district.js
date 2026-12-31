@@ -236,7 +236,7 @@ export function createDistrict(g, openPage, resume) {
         <div class="division seat"><h2>${label(t)}医帐</h2><span>${paused ? '战时停诊' : seconds ? '加急救治' : '日常诊治'}</span></div>
         <div class="line units"><span>驻军伤兵<small>${injured-followers} 人</small></span><span>随军伤兵<small>${followers} 人</small></span><span>正在救治<small>${patients} 人</small></span>
         <span>疗伤速度<small>${paused ? '暂停' : seconds ? '四倍' : '常速'}</small></span></div>
-        <p class="note">城内及城门附近的友军脱战后自动疗伤，每 2 秒恢复 1 点生命。行军和决斗期间无法疗伤，城池遇袭时停诊。</p>
+        <p class="note">城墙内及城门附近的友军脱战后自动疗伤，每 2 秒恢复 1 点生命。途经本城的部队也可受治，城池遇袭时停诊。</p>
         <div class="division"><b>加急救治</b><span>本城全体伤兵 · ${medicine.duration} 秒</span></div>
         <p>首名伤兵 ${medicine.cost} 钱，每多一人加 ${medicine.extra} 钱。添药后全城疗伤速度提高至四倍，期间不再收费。</p>
         <div class="line" style="margin-top:14px">${button('medicine', action, disabled, true, cost)}</div>

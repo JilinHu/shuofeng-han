@@ -298,7 +298,7 @@ export function createHistory(g, notify = () => {}, things = []) {
       if (h.summary) h.summary.merit = h.merit;
       h.rank = meritTitles[Math.min(5, Math.floor((h.merit + 2) / 3))];
       g.energy = 100;
-      g.health = Math.min(100, g.health + 25);
+      g.health = Math.min(g.maxHP, g.health + 25);
       const result = outcome(entry);
       const bonus = entry.paid ? '赏钱 +' + entry.paid + '　军功 +1　声望 +4' : '重办完成';
       g.realm.report(h.event.title + ' · ' + bonus + (result ? '　' + result : ''), 4);
@@ -336,8 +336,8 @@ export function createHistory(g, notify = () => {}, things = []) {
       (s.id === 'yumen' && h.bc > 107)
     )
       return;
-    if (g.health < 100 || g.energy < 80) {
-      g.health = Math.min(100, g.health + 35);
+    if (g.health < g.maxHP || g.energy < 80) {
+      g.health = Math.min(g.maxHP, g.health + 35);
       g.energy = 100;
       nextAid = g.time + 45;
       notify(siteName(s, h.bc) + ' · 驿站补给', 1.8);

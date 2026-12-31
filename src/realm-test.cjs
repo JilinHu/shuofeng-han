@@ -247,7 +247,7 @@ async function main() {
       assert.equal(r.coins, 20);
       assert(r.hire('李广'));
       const captain = r.hired.get('李广');
-      assert(captain.officer && captain.following && captain.maxHP === 263);
+      assert(captain.officer && captain.following && captain.maxHP === 316);
       const bow = a.allies.find((s) => !s.officer && s.kind === 'bow');
       bow.pos.copy(captain.pos);
       assert.equal(r.tactics(bow), 0.22);

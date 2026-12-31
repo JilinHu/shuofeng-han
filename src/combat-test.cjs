@@ -105,15 +105,15 @@ async function main() {
     step(70);
     assert(g.dead);
     step(12);
-    assert(!g.dead && g.health===100 && g.energy===100);
+    assert(!g.dead && g.health===125 && g.energy===100);
     assert(g.p.distanceTo(fallen)<.01 && army.followers===1 && army.order==='follow');
     assert(army.allies.some(u=>u.following && u.pos.distanceTo(g.p)<15));
     reload();
     arrow();
-    assert.equal(g.health,100);
+    assert.equal(g.health,125);
     step(122);
     arrow();
-    assert(g.health<100);
+    assert(g.health<125);
     assert.equal(army.followers,1);
   });
 
@@ -186,12 +186,26 @@ async function main() {
     assert.equal(army.selected, null);
   });
 
+  check('Player health cap and old saves migrate once', (g) => {
+    const codec=createSaveData(g), data=codec.snapshot();
+    assert.equal(g.health,125);
+    delete data.player.maxHP;
+    data.player.health=60;
+    codec.apply(data);
+    assert.equal(g.health,75);
+    codec.apply(codec.snapshot());
+    assert.equal(g.health,75);
+    const invalid=codec.snapshot();
+    invalid.player.health=126;
+    assert(!codec.valid(invalid));
+  });
+
   check('General stats and legacy wounds survive repeated saves', (g, army) => {
     const codec = createSaveData(g);
     const old = codec.snapshot();
     const officer = old.army.allies.find(a => a.officer && a.kind === 'horse');
     const boss = old.army.enemies.find(a => a.kind === 'boss' && !a.camp);
-    assert.equal(officer.maxHP, 375);
+    assert.equal(officer.maxHP, 450);
     assert.equal(boss.maxHP, 660);
     Object.assign(officer, {maxHP:250, health:100});
     Object.assign(boss, {maxHP:440, health:220});
@@ -200,9 +214,9 @@ async function main() {
     codec.apply(codec.snapshot());
     const chief = g.enemies.find(a => a.i === boss.i);
     const rider = army.allies.find(a => a.i === officer.i);
-    assert.deepEqual([chief.maxHP, chief.health, rider.maxHP, rider.health], [660,330,375,150]);
+    assert.deepEqual([chief.maxHP, chief.health, rider.maxHP, rider.health], [660,330,450,180]);
     assert.equal(army.weapon(chief), 1.4);
-    assert.equal(army.weapon(rider), 1.4 * 1.34 * (1 + g.realm.tactics(rider)));
+    assert.equal(army.weapon(rider), 1.4 * 1.2 * 1.34 * (1 + g.realm.tactics(rider)));
     assert.equal(army.chargeAt, 0);
   });
 
@@ -545,8 +559,8 @@ async function main() {
         if (!front) g.angle = Math.PI;
         step(33, { KeyK: true });
         assert.ok(g.guard);
-        if (front) assert.ok(g.health === 100 && g.energy < 92 && e.stun > g.time);
-        else assert.ok(g.health < 100);
+        if (front) assert.ok(g.health === 125 && g.energy < 92 && e.stun > g.time);
+        else assert.ok(g.health < 125);
       },
     );
   }

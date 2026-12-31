@@ -1,6 +1,7 @@
 import { camps, capital, kindName, siteName } from './world.js';
 import { V } from './land.js';
 import { bounds, trunkRoads as roads } from './terrain.js';
+import { seats } from './geography.js';
 import { plans, inside } from './cities.js';
 import { watchPosts, watchRoute } from './stations.js';
 import {createCampaigns,restoreDispatch} from './campaigns.js';
@@ -491,7 +492,7 @@ export function createRealm(g, say) {
       const city = plans.find((c) => inside(c, g.p));
       if (city) return towns[city.id];
     }
-    return list.find((t) => t.id !== cap && inRange(g.p, t.site, 18)) || null;
+    return list.find((t) => t.id !== cap && withinPost(t,g.p)) || null;
   }
   function home() {
     const t = location();
@@ -940,7 +941,7 @@ export function createRealm(g, say) {
         if ((u.camp === t.id || u.march?.to === t.id) && !u.patrol && inRange(u.pos, site, 15)) invasion++;
       }
     const wasUnderAttack = t.underAttack;
-    t.underAttack = t.owned ? hostile > 0 : han > 0 || hero;
+    t.underAttack = t.owned ? hostile > 0 || A.underBowFire(t.id) : han > 0 || hero;
     if (t.owned && wasUnderAttack && !t.underAttack) staffWatch(t);
     t.blocked = t.owned ? han + Number(hero) : hostile;
     const fort = g.siege?.gates.find((c) => c.id === t.id);
@@ -989,9 +990,16 @@ export function createRealm(g, say) {
   }
   // The map and the clinic share the same physical city limits.
   const cityWalls = new Map(plans.map(c=>[c.id,c]));
+  // Provincial seats use the four gates in provinces.js, including the corners.
+  const provincial = new Set(seats.map(s=>s.id));
+  function withinPost(t,p,pad=0) {
+    return provincial.has(t.id)
+      ? Math.abs(p.x-t.site.x)<=20+pad && Math.abs(p.z-t.site.z)<=19+pad
+      : inRange(p,t.site,18);
+  }
   function inTown(t,u) {
     const walls = cityWalls.get(t.id);
-    return walls ? inside(walls, u.pos, 2) : inRange(u.pos, t.site, 18);
+    return walls ? inside(walls, u.pos, 2) : withinPost(t,u.pos,2);
   }
   function otherTroops(t,soldiers,{hideHanWatch=false}={}) {
     const counted = new Set(soldiers);
@@ -1006,7 +1014,7 @@ export function createRealm(g, say) {
     return {han:han.length,enemy:foes.length,groups:counts.size,details:[...counts].map(([name,n])=>name+' '+n+' 人').join('　')};
   }
   function localWound(t, u) {
-    return u.health && u.health < u.maxHP && !u.march && !u.dueling && inTown(t,u);
+    return u.health && u.health < u.maxHP && !u.dueling && inTown(t,u);
   }
   function resting(u) {
     return (
@@ -1050,8 +1058,19 @@ export function createRealm(g, say) {
   // every fourth beat. Reloading cannot replay a beat or award offline HP.
   function tendWounds(pulse) {
     for (const t of list) {
-      if (suspended(t) || (pulse % 4 && t.herbsUntil < pulse / 2)) continue;
-      for (const u of A.allies) if (localWound(t, u) && resting(u)) u.health = Math.min(u.health + 1, u.maxHP);
+      if (t.owned) {
+        if (suspended(t) || (pulse % 4 && t.herbsUntil < pulse / 2)) continue;
+        for (const u of A.allies) if (localWound(t,u) && resting(u)) u.health=Math.min(u.maxHP,u.health+1);
+      } else if (!t.underAttack) {
+        // Watches reset independently after withdrawal. Never refill fallen line troops.
+        const withdrawn = !inRange(g.p,t.site,35) && !A.allies.some(u=>u.health && inRange(u.pos,t.site,28));
+        for (const u of g.enemies) {
+          if (!u.health || u.health>=u.maxHP || u.dueling || !resting(u)) continue;
+          if (withdrawn && (u.watch || u.patrol) && u.camp===t.id && !inRange(u.pos,g.p,35))
+            u.health=Math.min(u.maxHP,u.health+5);
+          else if (!(pulse%4) && inTown(t,u)) u.health=Math.min(u.maxHP,u.health+1);
+        }
+      }
     }
   }
   function eat() {

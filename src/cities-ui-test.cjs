@@ -87,6 +87,35 @@ const assert=require('node:assert/strict');
   assert.ok(log.wall>-185 && log.z>-185 && log.z< -183);
   assert.equal(log.before,'sealed');assert.ok(log.hp<560 && log.hp>0);assert.equal(log.restored,log.hp);
   assert.equal(log.after,'breach');assert.ok(log.entered< -185);
-  assert.equal(log.life,1);assert.equal(log.rush,'sortie');assert.deepEqual(errors,[]);
+  assert.equal(log.life,1);assert.equal(log.rush,'sortie');
+  const response=await p.evaluate(()=>{
+    const {g}=game, r=g.realm, army=g.army;
+    g.reset(true);
+    const t=r.towns[3], gate=g.siege.gates.find(c=>c.id===t.id);
+    t.owned=true;
+    r.establishPosts();
+    g.p.set(-400,0,100);
+    for(const e of g.enemies){e.health=0;e.respawn=1e6;}
+    // Isolate the garrison from supporting tower fire and the player's troops.
+    army.towers.step=()=>{};
+    const bow=g.enemies.find(e=>e.kind==='bow'&&!e.watch&&e.camp!==t.id);
+    bow.health=bow.maxHP;
+    bow.pos.set(t.site.x,0,t.site.z+37);
+    bow.march={mission:'反攻',from:bow.camp,to:t.id,points:[t.site],index:0,when:g.time};
+    const guards=army.allies.filter(u=>u.base===t.id && u.watch);
+    let sortie=false, alarm=false;
+    for(let i=0;i<1050;i++){
+      g.time+=1/30;
+      g.siege.step(1/30);
+      army.step(1/30);
+      if(army.underBowFire(t.id))alarm=true;
+      if(guards.some(u=>u.health && u.pos.z>gate.front))sortie=true;
+    }
+    return [alarm,sortie,bow.health,army.underBowFire(t.id),
+      guards.some(u=>u.health && u.pos.z<gate.front && !u.target)];
+  });
+  console.log('Defence against archers',response);
+  assert.deepEqual(response,[true,true,0,false,true]);
+  assert.deepEqual(errors,[]);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -940,7 +940,7 @@ export function createAtlas(g, level, town) {
     c.save();c.translate(mapWidth-50,55);c.scale(.62,.62);compass(c,0,0);c.restore();
     const dest=wp||target;
     const tracked=wp?.column && g.realm.campaigns.active().find(t=>t.id===wp.column);
-    text(document.getElementById('mapDest'),tracked?tracked.leader+' · '+tracked.phase+'　汉 '+tracked.friendly.length+' / 敌 '+tracked.enemy.length:dest?((wp?'导航　':'史事　')+nameOf(dest)+'　'+Math.round(range(g.p,dest))+' 米'):'');
+    text(document.getElementById('mapDest'),tracked?tracked.leader+' · '+tracked.phase+(tracked.phase==='攻城'?' · '+tracked.objective:'')+'　汉 '+tracked.friendly.length+' / 敌 '+tracked.opposition:dest?((wp?'导航　':'史事　')+nameOf(dest)+'　'+Math.round(range(g.p,dest))+' 米'):'');
   }
   function placePin(button,x,y,w,h){
     const pct=(n,size=780)=>n*100/size+'%';
@@ -1098,7 +1098,7 @@ export function createAtlas(g, level, town) {
     for(const [i,t] of columns.entries()){
       const button=campaignList.children[i];
       button.dataset.column=t.id;
-      button.title=t.leader+' · '+t.source+'出塞　'+t.field+'　'+t.phase+'　汉 '+t.friendly.length+' / 敌 '+t.enemy.length;
+      button.title=t.leader+' · '+t.source+'出塞　'+(t.phase==='攻城'?t.objective:t.field)+'　'+t.phase+'　汉 '+t.friendly.length+' / 敌 '+t.opposition;
       button.setAttribute('aria-label',button.title+(g.waypoint?.column===t.id?'　取消追踪':'　追踪'));
     }
   }

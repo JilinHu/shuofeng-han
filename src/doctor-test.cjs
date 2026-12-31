@@ -108,6 +108,29 @@ async function main() {
   assert.equal(r.clinic(city).cost,44);
   console.log('OK visiting followers, local guard, city walls, stale prices and off-site exclusion');
   codec.apply(old);
+  const dai=r.towns[12], follower=a.allies[0], sentry=a.allies.find(u=>u.base===12 && u.watch);
+  g.p.set(dai.site.x+19,0,dai.site.z);
+  assert.equal(r.location(),dai);
+  a.toggle(follower);
+  follower.pos.copy(g.p);
+  sentry.pos.set(dai.site.x-17,0,dai.site.z+16);
+  follower.health=sentry.health=5;
+  assert.equal(r.clinic(dai).patients,2);
+  tend(2.1);
+  assert.deepEqual([follower.health,sentry.health],[6,6]);
+  follower.pos.x+=5;
+  assert.equal(r.clinic(dai).followers,0);
+  codec.apply(old);
+  const wang=r.towns[19];
+  const watch=g.enemies.find(u=>u.watch && u.camp===19);
+  const line=g.enemies.find(u=>!u.watch && u.camp===19 && u.kind!=='boss');
+  for(const u of [line,watch]){
+    u.pos.set(wang.site.x+17,0,wang.site.z-15);
+    u.health=5;
+  }
+  tend(2.1);
+  assert.deepEqual([line.health,watch.health],[6,25]);
+  codec.apply(old);
   const front = r.towns[0], n = doctor(front);
   g.p.set(n.x, 0, n.z + 1.8);
   assert.equal(r.closestNpc(), null, 'enemy outpost offered treatment');
@@ -133,7 +156,7 @@ async function main() {
   duel.dueling = true;
   column.march = {};
   dead.health = 0;
-  const frozen = [away, engaged, duel, column, dead];
+  const frozen = [away, engaged, duel, dead];
   const expected = frozen.map((u) => u.health);
   const invader = g.enemies.find((e) => e.health && e.kind !== 'boss');
   invader.pos.copy(guard.pos);
@@ -143,9 +166,10 @@ async function main() {
     r.step();
   }
   assert.deepEqual(frozen.map((u) => u.health), expected);
+  assert(column.health>2);
   assert(front.underAttack && r.clinic(front).paused);
   assert.equal(guard.health, wounds);
-  console.log('OK doctors at liberated posts, local-only boost, siege, march, duel and death exclusions');
+  console.log('OK doctors at liberated posts, local-only boost, marching patients and siege, duel and death exclusions');
   for (const u of a.allies) if (u.watch && u.base === front.id) a.damage(u, 99999, u.yaw);
   g.p.set(0, 0, 5);
   const local = g.enemies.find((e) => e.camp === front.id && !e.patrol && e.kind === 'spear');
