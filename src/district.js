@@ -282,7 +282,7 @@ export function createDistrict(g, openPage, resume) {
       }</div></div>`;
   }
   let lastMarkup = '';
-  function refresh(live = false) {
+  function refresh(live = false, keepDetail = false) {
     const pay = r.wages();
     const countdown = Math.floor(pay.remaining / 60) + ' 分 ' + String(pay.remaining % 60).padStart(2, '0') + ' 秒';
     const html =
@@ -291,17 +291,19 @@ export function createDistrict(g, openPage, resume) {
     if (live && html === lastMarkup) return;
     const focused = root.contains(document.activeElement) && document.activeElement;
     const speech = live && root.querySelector('#speech')?.textContent;
+    const detailScroll = root.querySelector('.parchment')?.scrollTop;
     const placeScroll = root.querySelector('.places')?.scrollTop;
     const scroll = root.querySelector('.dispatches div')?.scrollTop;
     lastMarkup = html;
     root.innerHTML = html;
+    if (detailScroll && (live || keepDetail)) root.querySelector('.parchment').scrollTop = detailScroll;
     if (speech && root.querySelector('#speech')) root.querySelector('#speech').textContent = speech;
     if(!dialogue){
       const places=root.querySelector('.places'),chosen=places?.querySelector('.chosen');
       if(places&&placeScroll)places.scrollTop=placeScroll;
       if(!live&&chosen){
         const box=places.getBoundingClientRect(),item=chosen.getBoundingClientRect();
-        if(item.top<box.top||item.bottom>box.bottom)places.scrollTop+=item.top-box.top-(box.height-item.height)/2;
+        if(item.top<box.top||item.bottom>box.bottom)places.scrollTop += (item.top - box.top - (box.height-item.height)/2) * places.offsetHeight / box.height;
       }
     }
     if (live && scroll && !dialogue) root.querySelector('.dispatches div').scrollTop = scroll;
@@ -453,7 +455,7 @@ export function createDistrict(g, openPage, resume) {
         reply = r.hire(arg, office) || arg + '部已加入，随军出征';
         break;
     }
-    refresh();
+    refresh(false, id !== 'site' && id !== 'leave');
   };
   return { render, live };
 }

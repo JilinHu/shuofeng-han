@@ -244,6 +244,12 @@ function qualityChange() {
   resize();
   $('quality').textContent = '画质 · ' + ['自适应', '流畅', '高清'][quality];
 }
+function sizeBook() {
+  const scale = Math.max(1, Math.min(innerWidth / 1260, innerHeight / 850, 2.5));
+  $('menu').style.setProperty('--book-scale', scale);
+}
+sizeBook();
+addEventListener('resize', sizeBook);
 addEventListener('resize', resize);
 resize();
 const limiter = createFrameLimit();
@@ -314,6 +320,7 @@ $('menu').addEventListener('click', (e) => {
   if (paused && ['journal', 'court', 'district', 'grid'].some((id) => path.includes($(id)))) archive.save();
 });
 function showPage() {
+  sizeBook();
   audio.menuMusic(['atlas', 'district', 'dialogue'].includes(page));
   refreshAt = sceneryAt = 0;
   $('archive').hidden = page !== 'archive';
@@ -324,6 +331,7 @@ function showPage() {
   $('court').hidden = page !== 'court';
   $('district').hidden = page !== 'district' && page !== 'dialogue';
   $('menu').querySelector('.panel').scrollTop = 0;
+  $('menu').querySelector('.panel > section:not([hidden])').scrollTop = 0;
   for (const tab of document.querySelectorAll('#booktabs button'))
     tab.classList.toggle('active', tab.dataset.page === (page === 'dialogue' ? 'district' : page));
   if (page === 'archive') archive.render();
@@ -561,6 +569,7 @@ function syncScreen() {
     : 'M9 4H4V9 M15 4H20V9 M4 15V20H9 M20 15V20H15');
   drag = null;
   resetLook();
+  sizeBook();
   resize();
 }
 document.addEventListener('fullscreenchange', syncScreen);

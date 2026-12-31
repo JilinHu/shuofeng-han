@@ -285,7 +285,7 @@ footer button:hover{background:#765c3e}
 .places b{font:700 18px var(--font);letter-spacing:.08em}
 .places small,.muster span{color:#d8c098}
 .places strong{text-align:right;font:700 17px Georgia}
-.places i,.stamp{display:grid;place-items:center;color:#ffdeb0;background:#7d2518;box-shadow:inset 0 0 0 2px #7d2518,inset 0 0 0 3px #eeb86c96;font:700 15px var(--font);height:27px}
+.places i,#district .stamp{display:grid;place-items:center;color:#ffdeb0;background:#7d2518;box-shadow:inset 0 0 0 2px #7d2518,inset 0 0 0 3px #eeb86c96;font:700 15px var(--font);height:27px}
 .places i.jade{background:#315d53;color:#ffedc4;box-shadow:inset 0 0 0 2px #315d53,inset 0 0 0 3px #bdd6af91}
 .parchment{color:#38200f;padding:16px 23px 20px;background:repeating-linear-gradient(0deg,#94592407 0 1px,transparent 1px 4px),linear-gradient(115deg,#f4dfb1,#f8e8c7 40%,#dbbd84);outline:1px solid #a9824b96;outline-offset:-6px}
 #district .parchment p{color:#66421f;font-size:13px}
@@ -320,7 +320,7 @@ footer button:hover{background:#765c3e}
 #reply{background:#274034;color:#faebbb;padding:9px 16px}
 .speaker{background:linear-gradient(155deg,#422e1f,#241b15);border:1px solid #a68149a1;padding:24px}
 .speaker h2{margin-bottom:4px}.speaker small{color:#dabe8e}
-.stamp{width:42px;height:42px;font-size:23px;float:right;transform:rotate(6deg)}
+#district .stamp{width:42px;height:42px;font-size:23px;float:right;transform:rotate(6deg)}
 .speaker p{min-height:84px;margin:16px 0;line-height:1.9}
 .speaker button{width:100%;margin-top:7px}
 .grain{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
@@ -537,6 +537,76 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 @media(max-width:760px){#weaponList{grid-template-columns:repeat(2,1fr);gap:6px}#weaponList svg{height:65px}#weaponList button{padding:29px 0 8px}#weaponList strong{font-size:17px}#weaponList span,.armFoot,.armHead{font-size:12px}}
 @media(pointer:coarse){#kit{bottom:179px}#sweepMeter{bottom:auto;top:57%}}
 @media(max-width:400px){#tools #stats{position:absolute;right:0;top:36px;font-size:12px;height:26px}#kills{font-size:15px}}
+/* Desktop menus share the viewport, keeping navigation outside the scrolling page. */
+@media (min-width:1000px) and (min-height:620px) {
+  #menu .panel:has(#grid[hidden]){
+    zoom:var(--book-scale,1);
+    width:min(1480px,calc(95vw / var(--book-scale,1)));
+    height:min(1020px,calc(95dvh / var(--book-scale,1)));
+    max-height:none;
+    display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+    padding:20px 27px;overflow:hidden;
+  }
+  #menu .panel:has(#grid[hidden]) header{padding-bottom:10px;margin-bottom:12px}
+  #menu .panel:has(#grid[hidden]) footer{margin-top:12px}
+  #menu .panel>section:not(#grid){
+    min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    scrollbar-color:#927049 #241b15;touch-action:pan-y;padding-inline:2px;
+  }
+  #menu #district{display:flex;flex-direction:column}
+  #district .district-top,#district #reply,#district .payNote,#district .dispatches{flex:none}
+  #district .district-layout{flex:1;min-height:0;grid-template-columns:minmax(275px,29%) minmax(0,1fr)}
+  #district .district-layout>div{min-height:0;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y}
+  #district .district-layout:not(.talk)>div:first-child{display:flex;flex-direction:column;overflow:hidden}
+  #district .places{max-height:none;min-height:0;overscroll-behavior:contain}
+  #district .parchment{scrollbar-color:#997246 #efdaa9}
+  #district .division{margin-block:11px 7px;padding-top:8px}
+  #district .division:is(.muster,.seat){margin-top:0;padding-top:0}
+  #district .dispatches>div{max-height:48px}
+  #district .payNote{margin-block:5px}
+  #district .dispatches{margin-top:6px;padding-top:6px}
+  #district .line:not(.units,.transfer,.marchOrder){flex-wrap:wrap}
+  #district .line:not(.transfer,.marchOrder)>button{padding-inline:7px}
+  #district .parchment{padding:13px 16px}
+  #district .parchment p.note{margin-top:7px}
+  #menu #journal{display:flex;flex-direction:column}
+  #menu #journal .leaves{flex:1;min-height:295px;grid-template-columns:26% minmax(0,1fr)}
+  #menu #journal .leaf{min-height:0;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y}
+  #menu #journal .roll,#menu #journal .timebar{flex:none}
+  #menu #court{display:flex;flex-direction:column}
+  #court .palace,#courtLog{flex:none}
+  #court .court-layout{flex:1;grid-template-columns:32% minmax(0,1fr)}
+  #court #petitions{grid-template-rows:repeat(4,minmax(58px,1fr))}
+  #court #petitions button{height:100%}
+  #court #officers{max-height:205px;overflow:auto;scrollbar-width:thin}
+  #menu #archive{display:flex;flex-direction:column}
+  #archive>*{flex-shrink:0}
+  #archive #saveSlots{flex-grow:1}
+  #controls #keys{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 30px}
+  #controls #keys .row{min-height:31px;padding-block:3px}
+  #controls #mapHelp{margin-top:12px}
+  #controls #cameraPrefs{margin-bottom:12px}
+  #menu #journal .folio h3{font-size:30px}
+  #menu #journal .entry p,#menu #court #memorial{font-size:18px;line-height:1.8}
+  #menu #court #decree,#menu #journal .duty{font-size:15px}
+  #menu #court #courtLog,#menu #court #courtCost{font-size:14px}
+  #menu #court .court-guide{line-height:1.35}
+  #menu #court #petitions{height:calc(100% - 50px)}
+  #menu #court .court-layout{min-height:min-content}
+  #menu #court .edict{min-width:0}
+  #menu #armory{display:flex;flex-direction:column}
+  #armory #weaponList{flex:1}
+  #armory #weaponList svg{height:clamp(110px,16vh,190px)}
+}
+@media (min-width:1000px) and (min-height:620px) and (max-height:800px){
+  #menu .panel:has(#grid[hidden]){padding:14px 20px;height:calc(97dvh / var(--book-scale,1))}
+  #district .dispatches>div{max-height:30px}
+  #district .district-top{padding-block:6px}
+  #district .division{margin-block:7px 4px;padding-top:6px}
+  #district button,#district select{padding-block:6px}
+  #court .palace{height:105px}
+  #court .palace>div{padding-block:8px}
+}
 </style></head>
 <body>
 <canvas id="world" tabindex="0"></canvas>
