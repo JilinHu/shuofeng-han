@@ -4,6 +4,7 @@ fs.mkdirSync('../outputs', { recursive: true });
 const js = esbuild.buildSync({
   entryPoints: ['game.js'],
   bundle: true,
+  loader: { '.m4a': 'binary' },
   write: false,
   platform: 'browser',
   target: 'es2020',

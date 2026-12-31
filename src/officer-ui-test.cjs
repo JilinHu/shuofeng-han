@@ -96,6 +96,7 @@ async function main() {
     await p.selectOption('#mapOfficer', '李广');
     assert.equal(await send.innerText(), '更改军令');
     await send.click();
+    await p.click('#allChina');
     await pick(390, 320); // 上郡 at z=-80 on the expanded map.
     assert.match(await p.locator('#officerHint').textContent(), /上郡/);
     await send.click();

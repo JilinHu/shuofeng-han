@@ -409,8 +409,9 @@ function compass(c, x, y) {
 }
 
 const baseScale = Math.min(720 / (2 * bounds.x), 658 / (bounds.south - bounds.north));
+let mapWidth = 780;
 let mapScale=baseScale,centerX=0,centerZ = (bounds.south + bounds.north) / 2;
-const abscissa = (x) => 390 + (x-centerX) * mapScale,
+const abscissa = (x) => mapWidth / 2 + (x-centerX) * mapScale,
   ordinate = (z) => 355 + (z - centerZ) * mapScale;
 const scaleX = abscissa(bounds.x) - abscissa(-bounds.x);
 const scaleY = ordinate(bounds.south) - ordinate(bounds.north);
@@ -444,23 +445,24 @@ function province(c, name, x, y, angle, size) {
   c.restore();
 }
 
-function frame(c, terrain) {
-  fill(c, 0, 0, 780, 780, '#ac7b45');
-  c.drawImage(terrain, abscissa(-bounds.x), ordinate(bounds.north), scaleX, scaleY);
-  const gradient = c.createRadialGradient(390, 350, 232, 390, 350, 506);
+function frame(c) {
+  const x0 = mapWidth / 2 - scaleX / 2, y0 = 355 - scaleY / 2;
+  fill(c, 0, 0, mapWidth, 780, '#ac7b45');
+
+  const gradient = c.createRadialGradient(mapWidth/2, 350, 232, mapWidth/2, 350, mapWidth*.65);
   gradient.addColorStop(0, '#54361000');
   gradient.addColorStop(1, '#48220170');
-  fill(c, 0, 0, 780, 712, gradient);
+  fill(c, 0, 0, mapWidth, 712, gradient);
   c.strokeStyle = '#4728118c';
   c.lineWidth = 2;
-  c.strokeRect(abscissa(-bounds.x), ordinate(bounds.north), scaleX, scaleY);
+  c.strokeRect(x0, y0, scaleX, scaleY);
   for (let x = Math.ceil(-bounds.x / 50) * 50; x <= bounds.x; x += 50) {
     for (let z of [bounds.north, bounds.south]) {
       path(
         c,
         [
-          [abscissa(x), ordinate(z)],
-          [abscissa(x), ordinate(z) + (z < 0 ? -7 : 7)],
+          [(mapWidth/2 + x*baseScale), (355 + (z-10)*baseScale)],
+          [(mapWidth/2 + x*baseScale), (355 + (z-10)*baseScale) + (z < 0 ? -7 : 7)],
         ],
         ink,
         2,
@@ -472,15 +474,17 @@ function frame(c, terrain) {
       path(
         c,
         [
-          [abscissa(x), ordinate(z)],
-          [abscissa(x) + (x < 0 ? -7 : 7), ordinate(z)],
+          [(mapWidth/2 + x*baseScale), (355 + (z-10)*baseScale)],
+          [(mapWidth/2 + x*baseScale) + (x < 0 ? -7 : 7), (355 + (z-10)*baseScale)],
         ],
         ink,
         2,
       );
   }
-  fill(c, 0, 708, 780, 72, '#392717');
-  fill(c, 0, 709, 780, 2, '#cfac73');
+  fill(c, 0, 708, mapWidth, 72, '#392717');
+  fill(c, 0, 709, mapWidth, 2, '#cfac73');
+  c.save();
+  c.translate((mapWidth - 780) / 2, 0);
   const legend = [
     ['shield', '盾兵'],
     ['spear', '矛兵'],
@@ -505,6 +509,7 @@ function frame(c, terrain) {
   }
   outpost(c, 708, 745, 0.82);
   label(c, '驿站', 725, 745, 20, '#ffe5b5', 'left');
+  c.restore();
 }
 
 const serviceSigns = {
@@ -617,7 +622,7 @@ function orderFlag(c, goal, pending) {
     y = ordinate(goal.z);
   c.save();
   c.translate(x, y);
-  c.scale(x > 705 ? -1 : 1, y < 54 ? -1 : 1);
+  c.scale(x > mapWidth - 75 ? -1 : 1, y < 54 ? -1 : 1);
   const flag = [
     [0, -41],
     [35, -41],
@@ -704,7 +709,7 @@ function officerBox(x, y, w, h, avoid, mini) {
   }
   for (const a of xs)
     for (const d of ys) {
-      const left = clamp(a, 8, (mini ? 392 : 772) - w);
+      const left = clamp(a, 8, (mini ? 392 : mapWidth - 8) - w);
       const top = clamp(d, 8, (mini ? 392 : 698) - h);
       const right = left + w,
         bottom = top + h;
@@ -763,11 +768,30 @@ export function createAtlas(g, level, town) {
     radar = document.getElementById('map');
   const big = board.getContext('2d'),
     small = radar.getContext('2d');
-  board.width=board.height=1560;big.scale(2,2);
+
   const background = paper(level);
   const staticMap = document.createElement('canvas');
-  staticMap.width = staticMap.height = 780;
-  frame(staticMap.getContext('2d'), background);
+  let fitWidth = true;
+  function resizeAtlas() {
+    const panel = board.closest('.panel');
+    if (!panel.clientWidth) return;
+    const available = Math.max(265, innerHeight * .98 - panel.querySelector('header').offsetHeight - 76);
+    const width = Math.round(780 * clamp((panel.clientWidth - 26) / available, 1, 2));
+    if (staticMap.width === width) return;
+    mapWidth = width;
+    board.parentElement.style.setProperty('--aspect', width / 780);
+    board.width = 2 * width;
+    board.height = 1560;
+    big.scale(2, 2);
+    staticMap.width = width;
+    staticMap.height = 780;
+    frame(staticMap.getContext('2d'));
+    if (fitWidth) {
+      mapScale = (mapWidth - 60) / (2 * bounds.x);
+      centerZ = g.p.z;
+    }
+    constrainView(mapScale, centerX, centerZ);
+  }
   const armies = g.army;
 
   const officerPins = document.getElementById('officerPins');
@@ -908,14 +932,14 @@ export function createAtlas(g, level, town) {
     c.strokeStyle='#deba7e';c.lineWidth=1.2;c.strokeRect(19,17,180,48);
     label(c,'大 汉 舆 图',109,33,23,ivory,'center',true);
     label(c,'前'+year()+'年 · 疆域示意',109,55,15,'#ebc888');
-    c.save();c.translate(730,55);c.scale(.62,.62);compass(c,0,0);c.restore();
+    c.save();c.translate(mapWidth-50,55);c.scale(.62,.62);compass(c,0,0);c.restore();
     const dest=wp||target;
     const tracked=wp?.column && g.realm.campaigns.active().find(t=>t.id===wp.column);
     text(document.getElementById('mapDest'),tracked?tracked.leader+' · '+tracked.phase+'　汉 '+tracked.friendly.length+' / 敌 '+tracked.enemy.length:dest?((wp?'导航　':'史事　')+nameOf(dest)+'　'+Math.round(range(g.p,dest))+' 米'):'');
   }
   function placePin(button,x,y,w,h){
-    const pct=n=>n*100/780+'%';
-    Object.assign(button.style,{left:pct(x),top:pct(y),width:pct(w),height:pct(h)});
+    const pct=(n,size=780)=>n*100/size+'%';
+    Object.assign(button.style,{left:pct(x,mapWidth),top:pct(y),width:pct(w,mapWidth),height:pct(h)});
   }
   function officerNames(c, wp, lead, goal, living) {
 
@@ -923,13 +947,13 @@ export function createAtlas(g, level, town) {
       ...pins,
       ...pins.map((p) => reserve(p.x, p.y, 17)),
       { left: 12, top: 12, w: 195, h: 60 },
-      reserve(677, 91, 54),
-      { left: 604, top: 611, w: 144, h: 62 },
+      reserve(mapWidth-103, 91, 54),
+      { left: mapWidth-176, top: 611, w: 144, h: 62 },
       reserve(abscissa(g.p.x), ordinate(g.p.z), 23),
     ];
     if (goal) occupied.push(reserve(abscissa(goal.x) + 14, ordinate(goal.z) - 19, 27));
     if (lead?.health) occupied.push(reserve(abscissa(lead.pos.x) + 15, ordinate(lead.pos.z) - 23, 26));
-    const visible=p=>abscissa(p.x)>=2&&abscissa(p.x)<778&&ordinate(p.z)>=2&&ordinate(p.z)<705;
+    const visible=p=>abscissa(p.x)>=2&&abscissa(p.x)<mapWidth-2&&ordinate(p.z)>=2&&ordinate(p.z)<705;
     const deployed=living.filter(u=>visible(u.pos));
     for(const [name,button] of pinsByName)button.hidden=!visible(g.realm.hired.get(name).pos);
     const columns=g.realm.campaigns.active().filter(t=>t.lead);
@@ -1077,7 +1101,7 @@ export function createAtlas(g, level, town) {
     const X=abscissa,Z=ordinate;
     const scale=mapScale/baseScale;
     c.drawImage(staticMap,0,0);
-    c.save();c.beginPath();c.rect(0,0,780,708);c.clip();
+    c.save();c.beginPath();c.rect(0,0,mapWidth,708);c.clip();
     c.drawImage(survey(),X(-bounds.x),Z(bounds.north),scaleX*scale,scaleY*scale);
     if(scale>1.8)walls(c,X,Z,false);
     const fixed=[],areas=[];
@@ -1087,10 +1111,10 @@ export function createAtlas(g, level, town) {
     }
     pins.length=0;
     const overlap=(a,b)=>a.left<b.left+b.w+2&&b.left<a.left+a.w+2&&a.top<b.top+b.h+2&&b.top<a.top+a.h+2;
-    const inside=b=>b.left>=4&&b.top>=5&&b.left+b.w<776&&b.top+b.h<704;
+    const inside=b=>b.left>=4&&b.top>=5&&b.left+b.w<mapWidth-4&&b.top+b.h<704;
     const tech=scale>=2;
-    const occupied=[{left:13,top:12,w:194,h:62},{left:683,top:12,w:83,h:83}];
-    const visible=sites.filter(s=>(!s.civil||g.realm.towns[s.id])&&X(s.x)>0&&X(s.x)<780&&Z(s.z)>0&&Z(s.z)<708);
+    const occupied=[{left:13,top:12,w:194,h:62},{left:mapWidth-97,top:12,w:83,h:83}];
+    const visible=sites.filter(s=>(!s.civil||g.realm.towns[s.id])&&X(s.x)>0&&X(s.x)<mapWidth&&Z(s.z)>0&&Z(s.z)<708);
     for(const s of visible){
       const r=g.realm.towns[s.id]?tech?Math.max(19,12*mapScale+12):11:3;
       fixed.push(reserve(X(s.x),Z(s.z),r));
@@ -1112,7 +1136,7 @@ export function createAtlas(g, level, town) {
       for(const d of [offset,offset+12,offset+24,offset+36]){
         if(b)break;
         for(const [dx,dy] of [[d,-h/2],[-w-d,-h/2],[-w/2,d],[-w/2,-h-d],[d,-h-d],[-w-d,d],[d,d],[-w-d,-h-d]]){
-          const a={left:clamp(x+dx,5,775-w),top:clamp(y+dy,6,703-h),w,h};
+          const a={left:clamp(x+dx,5,mapWidth-5-w),top:clamp(y+dy,6,703-h),w,h};
           if(!inside(a)||occupied.some(o=>overlap(a,o))||fixed.some(o=>overlap(a,o)))continue;
           b=a;break;
         }
@@ -1170,7 +1194,7 @@ export function createAtlas(g, level, town) {
     for(const team of [g.enemies,armies.allies])for(const u of team){
       if(!u.health||u.kind==='boss')continue;
       const x=abscissa(u.pos.x),y=ordinate(u.pos.z);
-      if(x<-20||x>800||y<-20||y>730)continue;
+      if(x<-20||x>mapWidth+20||y<-20||y>730)continue;
       let a=x,b=y;
       for(let i=1;cells.has(key(a,b))&&i<160;i++){
         const angle=i*2.399963+u.i*1.7,r=Math.sqrt(i)*2.65;
@@ -1199,6 +1223,7 @@ export function createAtlas(g, level, town) {
       unit = g.realm?.hired.get(roster.value),
       goal = draft?.point ?? (unit && g.realm.officerGoal(unit));
     orderControls(unit, goal);
+    resizeAtlas();
     c.lineJoin = c.lineCap = 'round';
     drawLandscape(c);
     movements(c, armies.allies, false, draft ? unit : null);
@@ -1235,10 +1260,14 @@ export function createAtlas(g, level, town) {
     if (goal) orderFlag(c, goal, !!draft);
     c.restore();
   }
-  function setView(scale,x,z){
+  function constrainView(scale,x,z){
     mapScale=clamp(scale,baseScale,baseScale*12);
-    const dx=Math.max(0,bounds.x-360/mapScale),dz=Math.max(0,(bounds.south-bounds.north)/2-329/mapScale);
+    const dx=Math.max(0,bounds.x-(mapWidth-60)/2/mapScale),dz=Math.max(0,(bounds.south-bounds.north)/2-329/mapScale);
     centerX=clamp(x,-dx,dx);centerZ=clamp(z,10-dz,10+dz);
+  }
+  function setView(scale,x,z){
+    fitWidth = false;
+    constrainView(scale,x,z);
     atlas();
   }
   document.getElementById('allChina').onclick=()=>setView(baseScale,0,10);
@@ -1247,9 +1276,9 @@ export function createAtlas(g, level, town) {
   let drag=null,moved=false;
   board.addEventListener('wheel',e=>{
     e.preventDefault();e.stopPropagation();
-    const r=board.getBoundingClientRect(),k=780/r.width;
+    const r=board.getBoundingClientRect(),k=mapWidth/board.clientWidth;
     const scale=clamp(mapScale*Math.exp(-e.deltaY*.0024),baseScale,baseScale*12);
-    setView(scale,centerX+((e.clientX-r.left)*k-390)*(1/mapScale-1/scale),centerZ+((e.clientY-r.top)*k-355)*(1/mapScale-1/scale));
+    setView(scale,centerX+((e.clientX-r.left-board.clientLeft)*k-mapWidth/2)*(1/mapScale-1/scale),centerZ+((e.clientY-r.top-board.clientTop)*780/board.clientHeight-355)*(1/mapScale-1/scale));
   },{passive:false});
   board.onpointerdown=e=>{
     moved=false;drag={x:e.clientX,y:e.clientY,cx:centerX,cz:centerZ};board.setPointerCapture(e.pointerId);
@@ -1258,7 +1287,7 @@ export function createAtlas(g, level, town) {
     if(!drag||mapScale===baseScale)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!moved&&Math.hypot(dx,dy)<4)return;
-    moved=true;const k=780/board.clientWidth/mapScale;
+    moved=true;const k=mapWidth/board.clientWidth/mapScale;
     setView(mapScale,drag.cx-dx*k,drag.cz-dy*k);
   };
   board.onlostpointercapture=()=>drag=null;
@@ -1266,7 +1295,7 @@ export function createAtlas(g, level, town) {
   board.addEventListener('click', (e) => {
     if(moved)return;
     const r = board.getBoundingClientRect();
-    const u = ((e.clientX - r.left - board.clientLeft) * 780) / board.clientWidth,
+    const u = ((e.clientX - r.left - board.clientLeft) * mapWidth) / board.clientWidth,
       v = ((e.clientY - r.top - board.clientTop) * 780) / board.clientHeight;
     if (v >= 708) return;
     const pick =
@@ -1275,7 +1304,7 @@ export function createAtlas(g, level, town) {
         pins.find((m) => u >= m.left && u <= m.left + m.w && v >= m.top && v <= m.top + m.h));
     const goal =
       pick?.site || {
-        x: clamp(centerX+(u - 390) / mapScale, -bounds.x + 1, bounds.x - 1),
+        x: clamp(centerX+(u - mapWidth/2) / mapScale, -bounds.x + 1, bounds.x - 1),
         z: clamp(centerZ + (v - 355) / mapScale, bounds.north + 1, bounds.south - 1),
         name: '路标',
       };

@@ -547,6 +547,33 @@ addEventListener('pointerdown', enable);
 world.oncontextmenu = (e) => e.preventDefault();
 const look = createCameraControls(g, world, rotate, () => paused || !!g.duel.state || duelView.choosing);
 const resetLook = look.reset;
+const screenButton = $('fullscreen');
+const fullScreenActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function syncScreen() {
+  const full = fullScreenActive();
+  screenButton.title = full ? '退出全屏' : '进入全屏';
+  screenButton.setAttribute('aria-label', screenButton.title);
+  screenButton.setAttribute('aria-pressed', String(full));
+  $('screenCorners').setAttribute('d', full
+    ? 'M4 9H9V4 M20 9H15V4 M9 20V15H4 M15 20V15H20'
+    : 'M9 4H4V9 M15 4H20V9 M4 15V20H9 M20 15V20H15');
+  drag = null;
+  resetLook();
+  resize();
+}
+document.addEventListener('fullscreenchange', syncScreen);
+document.addEventListener('webkitfullscreenchange', syncScreen);
+screenButton.onclick = async () => {
+  const root = document.documentElement;
+  screenButton.blur();
+  resetLook();
+  try {
+    if (fullScreenActive()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+  } catch {
+    hud.say('当前窗口无法切换全屏，请使用浏览器的全屏功能。');
+  }
+};
 const pickPos = V();
 function pickTrooper(e) {
   if (g.tactical || g.portrait || g.army.combat) return false;
@@ -801,7 +828,7 @@ function drawWorld(dt) {
   ranks.draw(dt, g, camera);
   placeShadows();
   if (!paused) {
-    audio.update(dt, g.speed, g.ride, false);
+    audio.update(dt, g.speed, g.ride, false, !g.dead && inCombat());
     hud.update(camera);
     duelView.update();
   }
@@ -812,8 +839,11 @@ const menuKeys = {}, clockLine = document.createElement('span');
 clockLine.id = 'liveClock';
 $('saveStatus').after(clockLine);
 let refreshAt = 0, sceneryAt = 0, lastScenery = 0;
+function inCombat() {
+  return !!(g.duel.state || g.army.combat || (g.hurt >= 0 && g.time - g.hurt < 2));
+}
 function updateMenuClock() {
-  const danger = g.dead || g.duel.state || g.army.combat || (g.hurt >= 0 && g.time - g.hurt < 2);
+  const danger = g.dead || inCombat();
   clockLine.classList.toggle('danger', !!danger);
   clockLine.textContent = '● ' + (g.dead ? '力竭回城' : g.duel.state ? '决斗中' : danger ? '交战中' : '实时') +
     '　前' + g.history.bc + '年　生命 ' + Math.round(g.health);

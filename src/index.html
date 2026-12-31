@@ -66,13 +66,13 @@ h1,h2,p{margin:0}h1{font:700 30px var(--font);letter-spacing:.16em}h2{font:700 2
 #atlas{width:100%;border:1px solid #ca9c5b;display:block}
 #chart{position:relative;container-type:inline-size}
 #officerPins{position:absolute;inset:1px;pointer-events:none}
-#officerPins button{pointer-events:auto;position:absolute;display:flex;align-items:center;justify-content:center;gap:.92cqw;font:bold 3.48cqw/1 var(--font);color:#fff2c3;border:.28cqw solid #ffe19c;background:linear-gradient(#22685b,#0c453f);border-radius:.55cqw;box-shadow:0 0 0 .23cqw #422e19,0 .45cqw .66cqw #36221666;white-space:nowrap}
-#officerPins button:before{content:'将';display:grid;place-items:center;width:4cqw;height:4cqw;background:#ffd67c;color:#163e35;border-radius:.22cqw;font:bold 3.04cqw/1 var(--font)}
-#officerPins button:hover,#officerPins button:focus-visible{filter:brightness(1.24);outline:.32cqw solid #fff1b2;outline-offset:.32cqw}
+#officerPins button{pointer-events:auto;position:absolute;display:flex;align-items:center;justify-content:center;gap:calc(.92cqw / var(--aspect,1));font:bold calc(3.48cqw / var(--aspect,1))/1 var(--font);color:#fff2c3;border:calc(.28cqw / var(--aspect,1)) solid #ffe19c;background:linear-gradient(#22685b,#0c453f);border-radius:calc(.55cqw / var(--aspect,1));box-shadow:0 0 0 calc(.23cqw / var(--aspect,1)) #422e19,0 calc(.45cqw / var(--aspect,1)) calc(.66cqw / var(--aspect,1)) #36221666;white-space:nowrap}
+#officerPins button:before{content:'将';display:grid;place-items:center;width:calc(4cqw / var(--aspect,1));height:calc(4cqw / var(--aspect,1));background:#ffd67c;color:#163e35;border-radius:calc(.22cqw / var(--aspect,1));font:bold calc(3.04cqw / var(--aspect,1))/1 var(--font)}
+#officerPins button:hover,#officerPins button:focus-visible{filter:brightness(1.24);outline:calc(.32cqw / var(--aspect,1)) solid #fff1b2;outline-offset:calc(.32cqw / var(--aspect,1))}
 #officerPins button[aria-pressed=true]{background:linear-gradient(#ffeaac,#f4be53);color:#3d250c;border-color:#ffffcf}
 #officerPins button[aria-pressed=true]:before{color:#ffebaf;background:#104b41}
-#officerPins button.grouped{font-size:2.95cqw;gap:.55cqw}
-#officerPins button.grouped:before{width:3.15cqw;height:3.15cqw;font-size:2.63cqw;flex-shrink:0}
+#officerPins button.grouped{font-size:calc(2.95cqw / var(--aspect,1));gap:calc(.55cqw / var(--aspect,1))}
+#officerPins button.grouped:before{width:calc(3.15cqw / var(--aspect,1));height:calc(3.15cqw / var(--aspect,1));font-size:calc(2.63cqw / var(--aspect,1));flex-shrink:0}
 #officerOrders{border:1px solid #a98551;border-top:0;background:linear-gradient(106deg,#43321f,#302319);padding:10px 12px;color:#ffe6ae;font-size:13px}
 #officerOrders.picking{background:linear-gradient(105deg,#194d43,#16372f);border-color:#d4b77f}
 #officerOrders .dispatchRow,#officerOrders .dispatchNote{display:flex;align-items:center;gap:8px}
@@ -438,20 +438,20 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 #returningGenerals:not(:empty){white-space:pre-line;line-height:1.6}
 #district .places{max-height:415px;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
 #atlas{touch-action:none}
-#menu .panel:has(#grid:not([hidden])){width:min(98vw,calc(97dvh - 91px));padding:12px 13px;max-height:98dvh;min-width:min(98vw,460px)}
+#menu .panel:has(#grid:not([hidden])){width:min(98vw,calc(196dvh - 200px));padding:12px 13px;max-height:98dvh;min-width:min(98vw,460px)}
 #menu .panel:has(#grid:not([hidden])) header{gap:2px;padding-bottom:6px;margin-bottom:7px}
 .panel:has(#grid:not([hidden])) :is(h1,footer){display:none}
 .panel:has(#grid:not([hidden])) #booktabs{margin:0 auto;gap:clamp(2px,1vw,12px)}
 #grid{display:block}
 #chart{width:100%;margin:auto}
-#grid:has(#mapDispatch:not([hidden])) #chart{max-width:max(360px,calc(97dvh - 226px))}
+#grid:has(#mapDispatch:not([hidden])) #chart{max-width:max(360px,calc((97dvh - 226px) * var(--aspect,1)))}
 #northern{position:absolute;inset:1px;pointer-events:none}
-#northern button{pointer-events:auto;position:absolute;white-space:nowrap;border:2px solid #efc47b;background:#164e46;color:#fff1c4;font:bold 2.62cqw/1 var(--font);box-shadow:0 1px 3px #302215a6}
+#northern button{pointer-events:auto;position:absolute;white-space:nowrap;border:2px solid #efc47b;background:#164e46;color:#fff1c4;font:bold calc(2.62cqw / var(--aspect,1))/1 var(--font);box-shadow:0 1px 3px #302215a6}
 #northern button[aria-pressed=true],#northern button:hover{color:#372111;background:#ffdd8a;border-color:#fff1c4}
-#officerPins button{font-size:2.72cqw;gap:.64cqw}
-#officerPins button:before{width:3.3cqw;height:3.3cqw;font-size:2.45cqw}
-#officerPins button.grouped{font-size:2.45cqw}
-#officerPins button.grouped:before{font-size:2.1cqw;width:2.85cqw;height:2.85cqw}
+#officerPins button{font-size:calc(2.72cqw / var(--aspect,1));gap:calc(.64cqw / var(--aspect,1))}
+#officerPins button:before{width:calc(3.3cqw / var(--aspect,1));height:calc(3.3cqw / var(--aspect,1));font-size:calc(2.45cqw / var(--aspect,1))}
+#officerPins button.grouped{font-size:calc(2.45cqw / var(--aspect,1))}
+#officerPins button.grouped:before{font-size:calc(2.1cqw / var(--aspect,1));width:calc(2.85cqw / var(--aspect,1));height:calc(2.85cqw / var(--aspect,1))}
 .mapTools{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:14px}
 .mapTools button{color:#ffe5ac;border:1px solid #82613e;background:#412f21;padding:4px 10px;font-weight:bold;white-space:nowrap;min-height:31px}
 .mapTools button:hover,.mapTools button[aria-expanded=true]{background:#79542e}
@@ -536,6 +536,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 #hone:hover{background:#77301e}
 @media(max-width:760px){#weaponList{grid-template-columns:repeat(2,1fr);gap:6px}#weaponList svg{height:65px}#weaponList button{padding:29px 0 8px}#weaponList strong{font-size:17px}#weaponList span,.armFoot,.armHead{font-size:12px}}
 @media(pointer:coarse){#kit{bottom:179px}#sweepMeter{bottom:auto;top:57%}}
+@media(max-width:400px){#tools #stats{position:absolute;right:0;top:36px;font-size:12px;height:26px}#kills{font-size:15px}}
 </style></head>
 <body>
 <canvas id="world" tabindex="0"></canvas>
@@ -549,7 +550,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 <button id="duty" title="N 标记差事地点"></button>
 <button id="fieldRank"><kbd>G</kbd><span id="repute"></span><strong id="gateAccess">上朝</strong></button><button id="stores"><kbd>B</kbd><span id="landCount"></span><strong id="purse"></strong><span id="food"></span></button><span id="activeOrders" hidden></span>
 </aside>
-<div id="tools"><div class="glass" id="stats"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 15m-5-2 3-4M21 3l-4 1L4 19m5-2-3-4M3 19l2 2m14 0 2-2"/></svg>破敌 <b id="kills">0</b></div><button class="glass" id="fps" title="画质与操作 O">— FPS</button><button class="glass" id="sound" title="声音 V"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><button id="pause" class="glass" title="军图与将令 Esc"><svg viewBox="0 0 24 24"><path stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+<div id="tools"><div class="glass" id="stats"><svg viewBox="0 0 24 24"><path d="M3 3l4 1 13 15m-5-2 3-4M21 3l-4 1L4 19m5-2-3-4M3 19l2 2m14 0 2-2"/></svg>破敌 <b id="kills">0</b></div><button class="glass" id="fps" title="画质与操作 O">— FPS</button><button class="glass" id="sound" title="声音 V"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><button id="fullscreen" class="glass" title="进入全屏" aria-label="进入全屏" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="screenCorners" d="M9 4H4V9 M15 4H20V9 M4 15V20H9 M20 15V20H15"/></svg></button><button id="pause" class="glass" title="军图与将令 Esc"><svg viewBox="0 0 24 24"><path stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
 <div id="siege"><div id="mission">长安　校场练兵</div>
 <div id="occupation" hidden><i></i></div><div id="siegeLine"><span id="force">随行 <b id="expedition">0</b></span><span>兵力 <b id="alive">13</b></span><span id="recruit">新兵操练中</span></div>
 <div id="bossBar" hidden><i id="bossHP"></i></div></div>

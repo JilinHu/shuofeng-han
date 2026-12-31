@@ -1,6 +1,37 @@
+import march from './march.m4a';
+import combat from './combat.m4a';
+
+// Both loops share the effects bus so pause and mute apply during a transition.
+function score(ctx, gain) {
+  let fighting = false, release = 0;
+  const tracks = [march, combat].map((bytes, i) => {
+    return { bytes, level: i ? 0.49 : 0.9 };
+  });
+  for (const [i, track] of tracks.entries()) {
+    const bus = gain(0);
+    track.volume = bus.gain;
+    ctx.decodeAudioData(track.bytes.slice().buffer).then(buffer => {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(bus);
+      source.start();
+      if (i === Number(fighting)) bus.gain.setTargetAtTime(track.level, ctx.currentTime, 0.32);
+    }).catch(error => console.warn('配乐解码失败', error));
+  }
+  return (dt, danger) => {
+    release = danger ? 4 : Math.max(0, release - dt);
+    if (fighting === (release > 0)) return;
+    fighting = release > 0;
+    tracks.forEach(({volume, level}, i) => {
+      volume.setTargetAtTime(i === Number(fighting) ? level : 0, ctx.currentTime, fighting ? 0.18 : 0.65);
+    });
+  };
+}
+
 // Synthesized ambience and short Foley sounds. Created only on a user gesture.
 export function createAudio() {
-  let ctx, mix, noise, wind, sand;
+  let ctx, mix, noise, wind, sand, music;
   let active = false,
     silent = false,
     elapsed = 0,
@@ -43,6 +74,7 @@ export function createAudio() {
     for (let i = 0; i < samples.length; i++) samples[i] = rand() * 2 - 1;
     wind = bed(310, 0.75);
     sand = bed(1620, 0.56);
+    music = score(ctx, gain);
   }
   function enable(on = true) {
     active = !!on;
@@ -210,13 +242,14 @@ export function createAudio() {
         break;
     }
   }
-  function update(dt, speed = 0, riding = false, paused = false) {
-    if (!ctx || !active) return;
+  function update(dt, speed = 0, riding = false, paused = false, danger = false) {
+    if (!ctx || !active) { silent = paused; return; }
     if (silent !== paused) {
       silent = paused;
       chase(mix.gain, silent ? 0 : 0.37);
     }
     if (silent) return;
+    music(dt, danger);
     elapsed += dt;
     speed = Math.abs(speed);
     if (elapsed >= next) {

@@ -69,6 +69,7 @@ export function createCameraControls(g, world, rotate, isPaused) {
       if (e.type === 'mousemove') turnMouse(e.movementX, e.movementY);
       return;
     }
+    if (e.target.closest?.('#tools')) return reset();
     const x = e.clientX,
       y = e.clientY;
     if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) return reset();
