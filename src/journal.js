@@ -96,6 +96,7 @@ const styles = `
 #journal .orders {margin-top:auto;border-top:1px solid #8d592b61;padding-top:8px}
 #journal .order-head {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
 #journal .order-head strong {font:700 17px var(--font)}
+#journal .order-head .bounty:not(:empty) {display:inline-block;margin-left:9px;font-size:14px;padding:2px 8px;color:#fff0bd;background:#7e321e;border:1px solid #a05b32}
 #journal .order-head small {font-size:13px;color:#714322;margin-left:9px}
 #journal .pin {
   display:inline-flex;align-items:center;gap:6px;background:#852a18;color:#fff1d2;
@@ -238,6 +239,8 @@ export function createJournal(g, openPage, resume) {
 
     const objective = i === h.active && !h.objective?.done ? h.objective : null;
     const note = entry.done ? `前${entry.finished}年办妥` : entry.closed ? '可续办' : '';
+    const bounty = entry.paid ? '已领 ' + entry.paid + ' 钱' :
+      entry.credit ? '重办不重复发赏' : entry.done ? '' : '赏钱 ' + e.reward + ' 钱';
     const nav = objective
       ? `
       <button type="button" class="pin" data-action="pin">
@@ -280,7 +283,7 @@ export function createJournal(g, openPage, resume) {
         e.steps.length
           ? `
         <div class="order-head">
-          <div><strong>差事</strong><small>${entry.steps} / ${e.steps.length}　${note}</small></div>
+          <div><strong>差事</strong><b class="bounty">${bounty}</b><small>${entry.steps} / ${e.steps.length}　${note}</small></div>
           ${nav}
         </div>
         ${tasks}

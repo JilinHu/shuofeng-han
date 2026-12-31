@@ -31,6 +31,29 @@ async function main() {
     console.log('OK', name);
   }
 
+  check('Pay once at the last step, including resumed duties and old saves', ({g,h}) => {
+    const codec = createSaveData(g);
+    const before = g.realm.coins;
+    h.signal('join');
+    assert.equal(g.realm.coins,before);
+    h.advanceToEvent();
+    codec.apply(JSON.parse(codec.encode()));
+    h.take(0);
+    h.signal('ride');
+    assert.equal(g.realm.coins,before+80);
+    assert.equal(h.record[0].paid,80);
+    assert.match(g.realm.news[0].message,/赏钱 \+80/);
+    const data = JSON.parse(codec.encode());
+    codec.apply(data);
+    h.take(0);
+    h.signal('ride');
+    assert.equal(g.realm.coins,before+80);
+    delete data.history.record[0].paid;
+    codec.apply(data);
+    assert.equal(g.realm.coins,before+80);
+    assert.equal(h.record[0].paid,undefined);
+  });
+
   check('Slower years and legacy calendar progress', ({ h, g }) => {
     assert.equal(secondsPerYear, 288);
     h.step(144);
@@ -184,6 +207,7 @@ async function main() {
     assert.equal(h.entry.bc, 89);
     assert.equal(h.record[i].field.choice, 1);
     assert.equal(h.record[i].finished, 99);
+    assert.equal(h.record[i].paid, undefined);
     codec.apply(JSON.parse(codec.encode()));
     const station = h.field.display().find((o) => o.aid);
     assert(station);
@@ -372,6 +396,8 @@ async function main() {
       assert.equal(g.waypoint, null);
       assert(h.record.at(-1).done);
       assert.equal(h.merit, i + 1);
+      assert([80,120,180,240].includes(episodes[i].reward));
+      assert.equal(h.record[i].paid, episodes[i].reward);
       assert.equal(c.prestige, 4 * h.merit + 5 * g.playerKills + (g.kills - g.playerKills));
       h.advanceToEvent();
     }

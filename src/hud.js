@@ -100,7 +100,7 @@ export function createHud(g, level, town) {
       text('rateMark', h.ended ? '终章' : h.rate ? h.rate + '×' : '停');
       $('annual').style.transform = 'scaleX(' + h.progress + ')';
       text('eventName', (h.active!==h.chapter?'续办 · ':'')+h.event.title);
-      text('storyEra', h.stage + ' · 生涯');
+      text('storyEra', h.objective && !h.entry.credit ? '赏 ' + h.event.reward + ' 钱' : h.stage + ' · 生涯');
       text(
         'duty',
         h.ended&&!h.objective
