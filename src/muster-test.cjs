@@ -56,6 +56,18 @@ const { Scene } = require('three');
     assert.equal(regular().filter(u=>u.health).length,14);
     console.log('OK Wangxian legacy timers, battle suspension, two sentries and 14 sequential new recruits');
   }
+  {
+    const {a,r,codec}=make(), town=r.towns[20];
+    for(let batch=0;batch<11;batch++){
+      for(let i=0;i<20;i++)r.advanceSchool(town,300);
+      assert.equal(r.issue(town),'');
+    }
+    assert.equal(a.followers,220);
+    a.orderTroops(3);
+    codec.apply(codec.snapshot());
+    assert.equal(r.strength(town).count,220);
+    console.log('OK returning army larger than the original parade ground');
+  }
   for (const [kills, salary] of [[0,10],[5,20],[12,30],[30,50],[60,80],[100,120],[180,180],[300,250],[500,340],[800,460],[1200,600]]) {
     const {g,r} = make();
     g.kills = kills;
@@ -164,13 +176,25 @@ const { Scene } = require('three');
     assert.equal(r.strength(town).room,20);
     a.orderTroops(3);
     assert.equal(a.followers,0);
-    assert.equal(r.strength(town).count,20);
-    assert.equal(a.allies.filter(u=>u.reserve).length,20);
+    assert.equal(r.strength(town).count,40);
+    assert.equal(a.allies.filter(u=>u.reserve).length,0);
     const wages=r.wages().amount;
     codec.apply(codec.snapshot());
     assert.equal(r.wages().amount,wages);
+    assert.equal(r.school(town).status,'超编停训');
+    r.advanceSchool(town,300);
+    assert.equal(r.strength(town).count,40);
+    assert.equal(r.recruit('spear',town),'本城已满编');
+    const back=a.allies.filter(u=>u.base===0 && u.health && !u.watch);
+    for(const u of back.slice(0,20))a.damage(u,10000,0);
+    r.advanceSchool(town,300);
     assert.equal(r.strength(town).count,20);
-    console.log('OK full garrison and 20 independent followers, wages, recall and reserve');
+    assert.equal(town.drill,0);
+    a.damage(back[20],10000,0);
+    assert.equal(r.strength(town).count,19);
+    r.advanceSchool(town,60);
+    assert.equal(r.strength(town).count,20);
+    console.log('OK 40 returning soldiers stay over cap across reload, replenishment only below 20');
   }
   {
     const { g, r, a, codec } = make();

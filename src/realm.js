@@ -524,7 +524,7 @@ export function createRealm(g, say) {
         !u.following &&
         !u.patrol &&
         !u.watch && !u.campaign && !u.courtGeneral &&
-        inRange(u.pos, t.site, t.id === cap ? 33 : 28),
+        (inRange(u.pos, t.site, t.id === cap ? 33 : 28) || (!u.enemy && inRange(u.pos,u.home,2) && inRange(u.home,t.site,80))),
     );
   }
   function readyTroops(t) {
@@ -747,7 +747,7 @@ export function createRealm(g, say) {
       full,
       paused,
       left,
-      status: full ? '满编' : paused ? '交战停训' : kindName[t.training] + ' ' + left + ' 秒',
+      status: s.count>s.limit ? '超编停训' : full ? '满编' : paused ? '交战停训' : kindName[t.training] + ' ' + left + ' 秒',
     };
   }
   function advanceSchool(t, dt) {
@@ -800,18 +800,8 @@ export function createRealm(g, say) {
       }
     }
   }
-  // Reserve veterans still draw pay. Move idle soldiers before commanders.
+  // A full roster stops recruitment. Returning soldiers keep their home and pay.
   function redistribute() {
-    for (const t of list) {
-      if (!t.owned) continue;
-      const {count,limit}=strength(t);
-      let spare = count - limit;
-      if (spare <= 0) continue;
-      const priority=u=>u.officer?3:u.march?2:0;
-      const candidates=A.allies.filter(u=>u.health&&regular(u)&&base(u)===t.id&&!u.reserve&&!u.following)
-        .sort((a,b)=>priority(a)-priority(b)||b.i-a.i);
-      for(const u of candidates.slice(0,spare))u.reserve=true;
-    }
     for (const u of A.allies) {
       if (!u.health || !u.reserve || u.march) continue;
       if (u.following) {delete u.reserve;continue;}
@@ -1245,7 +1235,7 @@ export function createRealm(g, say) {
           z > bounds.south - 1)
       )
         return '请选择舆图内的目的地';
-      if (t?.owned && (u.following || u.reserve || base(u) !== t.id) && !strength(t).room && u.march?.to !== t.id) return label(t) + '已满编';
+      if (t?.owned && base(u) !== t.id && !strength(t).room && u.march?.to !== t.id) return label(t) + '已满编';
       if (t && u.march?.to === t.id) return name + '已在前往' + label(t) + '的路上';
       if (t && base(u) === t.id && !u.march && !u.fieldPost && !u.following && t.owned)
         return name + '已受命驻守' + label(t);
@@ -1269,7 +1259,6 @@ export function createRealm(g, say) {
     }
     u.march = trip;
     if (follow || t?.id===base(u)) delete u.reserve;
-    else if (u.following && !strength(towns[base(u)]).room) u.reserve=true;
     u.following = follow;
     u.fieldPost = u.target = u.destination = null;
     u.wake = u.nextThink = u.retreat = 0;

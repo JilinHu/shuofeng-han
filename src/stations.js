@@ -48,8 +48,19 @@ export function findPost(site, kind, team, collide, unit = null, preferred = nul
   };
   if (preferred && clear(preferred)) return preferred;
   const free = plan(site).find(clear);
-  if (!free) throw Error('未找到空闲驻地');
-  return free.clone();
+  if (free) return free.clone();
+  // Repeated musters can bring back more veterans than the original parade rows hold.
+  for (let ring=1;ring<=30;ring++) {
+    for (let i=-ring;i<=ring;i++) {
+      for (const side of [-1,1]) {
+        for (const [x,z] of [[i,side*ring],[side*ring,i]]) {
+          const p=V(site.x+x*2.55,0,site.z+z*2.55);
+          if (clear(p)) return p;
+        }
+      }
+    }
+  }
+  throw Error('未找到空闲驻地');
 }
 
 // Keep the original west/east starting posts and ten beat indices for saved patrols.

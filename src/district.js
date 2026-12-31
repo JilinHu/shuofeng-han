@@ -89,12 +89,12 @@ export function createDistrict(g, openPage, resume) {
       <span>${s.count+s.waiting} / ${s.limit} 编制${s.waiting?' · 含援军 '+s.waiting:''}</span>
       <b>${s.full||s.paused?s.status:s.left+' 秒后成军'}</b>
       <div class="school"><i style="width:${s.full ? 100 : t.drill * 100}%"></i></div>
-      <small>本城只招募${kindName[t.training]}。随军不占驻军名额。只与长安或同兵种城池互调。</small>
+      <small>本城只招募${kindName[t.training]}。随军不占名额，回防可超编，低于上限后恢复训练。只与长安或同兵种城池互调。</small>
     </div>`;
     return `<div class="division"><b>校场轮训　${s.count + s.waiting} / ${s.limit}</b><span>${s.waiting ? '含援军 ' + s.waiting + '　' : ''}${s.status}</span></div>
       <div class="line units">${kinds.map((k) => button('train-' + k, kindName[k] + ' ' + s.qty[k] + '/' + s.quota[k] + '<small>' + (s.qty[k] >= s.quota[k] ? '满额' : Math.ceil(r.drillSeconds({ ...t, training: k })) + ' 秒') + '</small>', s.full || s.qty[k] >= s.quota[k], !s.full && k === t.training)).join('')}</div>
       <div class="school"><i style="width:${s.full ? 100 : t.drill * 100}%"></i></div>
-      <p class="note">按编制轮训，手动改训会重置本轮。随军不占驻军名额。</p>`;
+      <p class="note">按编制轮训，手动改训会重置本轮。随军不占名额，回防可超编，低于上限后恢复训练。</p>`;
   }
   function hospital(){
     const patients=r.medicalRoll();

@@ -586,8 +586,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     if (!a.following) return;
     if (!a.borrowed && g.realm) {
       const t = g.realm.towns[a.base ?? 'capital'];
-      if (!t.owned || !g.realm.strength(t).room) a.reserve = true;
-      else station(a,t.site,true);
+      delete a.reserve;
+      station(a,t.site,true);
     }
     a.following = false;
   }
