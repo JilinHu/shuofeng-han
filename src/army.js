@@ -572,6 +572,11 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     recount();
   }
   function recount() {
+    // Keep the save order and unit indices stable. Officers lead in separate rows.
+    let officers = 0;
+    for (const a of allies) if (a.health && a.following && a.officer) officers++;
+    army.leadingOfficers = officers;
+    let front = 0, file = Math.ceil(officers / 5) * 5;
     let k = 0,
       living = 0,
       core = 0,
@@ -581,7 +586,10 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         living++;
         if (a.borrowed) lent++;
         else if (!a.aux) core++;
-        if (a.following) a.rank = k++;
+        if (a.following) {
+          a.rank = a.officer ? front++ : file++;
+          k++;
+        }
       }
     army.followers = k;
     army.alive = living;

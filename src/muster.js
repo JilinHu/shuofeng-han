@@ -57,5 +57,6 @@ export function payroll(army) {
       amount += wage(u);
       men++;
     }
-  return { amount, men };
+  // Round once per payroll so the smallest denomination does not double infantry costs.
+  return { amount: Math.round(amount * 1.2), men };
 }

@@ -28,7 +28,7 @@ async function main() {
     const a = g.army,
       r = g.realm;
     g.history.setRate(0);
-    r.coins = 4000;
+    r.coins = 8000;
     r.npcs.push(...posts.map((p) => p.npc));
     function step(seconds) {
       for (let i = 0; i < Math.round(60 * seconds); i++) g.move(1 / 60, {});

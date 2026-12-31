@@ -219,14 +219,16 @@ async function main() {
       assert(r.buy());
       talk('recruiter');
       assert(r.buy() && r.recruit('boss'));
+      assert.equal(r.recruit('horse'),'钱不足');
+      r.coins=220;
       const balance = r.coins;
       assert.equal(r.recruit('horse'), '');
-      assert.equal(r.coins, balance - 110);
+      assert.equal(r.coins, balance - 220);
       const rider = a.allies.find((s) => s.contract);
       assert(!rider.following && rider.kind === 'horse' && rider.base === 'capital');
       assert(r.garrison(r.towns.capital).includes(rider));
       assert(r.recruit('horse'));
-      assert.equal(r.coins, balance - 110);
+      assert.equal(r.coins, balance - 220);
       // Provide a large treasury solely to test quantity limits independently of price.
       r.coins = 4000;
       for (let i = 0; i < 38; i++) assert.equal(r.recruit('spear'), '');

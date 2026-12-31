@@ -70,7 +70,7 @@ export const officers = [
   {name:'李蔡',first:141,post:12,cost:175,kind:'horse',art:'驰援',unit:'骑兵',bio:'长于机动，可带骑兵驰援边郡。'},
   {name:'韩安国',first:141,post:9,cost:190,kind:'shield',art:'固守',unit:'盾矛',bio:'擅守城防，近旁盾兵和矛兵作战更强。'},
 ];
-export const prices = { spear: 45, bow: 55, shield: 65, horse: 110 };
+export const prices = { spear: 90, bow: 110, shield: 130, horse: 220 };
 export const medicine = { cost: 40, extra: 2, duration: 60 };
 import { periods as duration, cycleSeconds, specialty, nextKind, regular, rosterFor, payroll, wage } from './muster.js';
 export { duration };

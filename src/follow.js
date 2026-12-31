@@ -56,13 +56,15 @@ export function createColumn(g, collide) {
     slots.set(Math.floor(dest.x / 1.15) + 4096 * Math.floor(dest.z / 1.15), dest);
   }
   function arrange(a, wing, r, st) {
-    const side = ((a.rank % 5) - 2) * 1.85,
-      back = 3.45 + Math.floor(a.rank / 5) * 2.18;
+    const width = a.officer ? Math.min(5, g.army.leadingOfficers - 5 * Math.floor(a.rank / 5)) : 5;
+    const side = ((a.rank % 5) - (width - 1) / 2) * 1.85,
+      // Keep the column compact when officers add a command row.
+      back = (g.army.leadingOfficers ? 2.65 : 3.45) + Math.floor(a.rank / 5) * 2.18;
     const p = g.p,
       dest = a.slot;
     if (
       g.time < st.until &&
-      st.rank === a.rank &&
+      st.rank === a.rank && st.side === side && st.back === back &&
       st.x === p.x &&
       st.z === p.z &&
       Math.abs(st.wing - wing) < 0.001 &&
@@ -83,6 +85,8 @@ export function createColumn(g, collide) {
         if (!available(dest) || !clear(p, dest, r + 0.09, true)) continue;
         st.until = g.time + 0.5 + 0.017 * (a.i % 13);
         st.rank = a.rank;
+        st.side = side;
+        st.back = back;
         st.x = p.x;
         st.z = p.z;
         st.wing = wing;

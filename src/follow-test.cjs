@@ -93,6 +93,27 @@ const { Scene } = require('three');
   step(5);
   assert(!horse.target);
   check('ignore inaccessible combat target', 1);
+
+  // Officers can join after the rank and file. Do not reorder the saved army.
+  enemy.health=0;
+  g.p.set(100,0,100);
+  const officers=a.allies.filter(u=>u.officer).slice(0,2);
+  const order=a.allies.map(u=>u.i);
+  for(const u of a.allies.slice(0,5))a.toggle(u);
+  for(const u of officers)a.toggle(u);
+  assert.deepEqual(a.allies.map(u=>u.i),order);
+  troops().forEach((u,i)=>u.pos.set(100+i,0,105));
+  codec.apply(codec.snapshot());
+  step(6);
+  const leaders=troops().filter(u=>u.officer), line=troops().filter(u=>!u.officer);
+  assert.equal(leaders.length,2);
+  assert.equal(a.followers,8);
+  for(const u of leaders)assert(line.every(v=>u.pos.distanceTo(g.p)+1<v.pos.distanceTo(g.p)));
+  a.toggle(leaders[0]);
+  step(4);
+  assert.equal(leaders[1].rank,0);
+  assert(Math.abs(leaders[1].slot.distanceTo(g.p)-2.65)<0.01);
+  console.log('OK officers lead the formation after joining late, reload and recall');
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

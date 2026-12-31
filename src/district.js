@@ -159,7 +159,7 @@ export function createDistrict(g, openPage, resume) {
         .join('')}</div></div>
       <div class="parchment">${estate(t)}</div>
       </div>
-      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行时收一次费用，每 ${cycleSeconds / 60} 分钟另发军饷，均为步卒 1 钱、骑兵 2 钱、武将 3 钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
+      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。每 ${cycleSeconds / 60} 分钟发饷，按全队随行费加两成，四舍五入到整钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
   }
   // Local characters and their stories are fictional.
   const inhabitants = {
@@ -265,6 +265,7 @@ export function createDistrict(g, openPage, resume) {
           : `
       <div class="division seat"><h2>招募士卒</h2><span>本城余 ${r.strength(town).room} / ${r.strength(town).limit} 名</span></div>
       <div class="line units">${(town.id==='capital'?kinds:[town.training]).map((k) => button('recruit-' + k, kindName[k] + `<small>${prices[k]} 钱</small>`, r.coins < prices[k] || !r.strength(town).room)).join('')}</div>
+      <p class="note">招募后立即在${label(town)}新增一名驻军。召集现有士兵只需随行费，步卒 1 钱，骑兵 2 钱。</p>
       <div class="division"><b>延请武将</b><span>已登场 ${r.roster().length} 位${g.history.bc>129?' · 卫青于前129年登场':''}</span></div>
       ${r
         .roster()
@@ -274,7 +275,7 @@ export function createDistrict(g, openPage, resume) {
         )
         .join('')}
       <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
-      <p class="note">新兵留守${label(town)}${town.id === 'capital' ? '北门' : '营内'}。驻守免饷。按 E 随行另收步卒 1 钱、骑兵 2 钱，每 5 分钟再付同额军饷。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
+      <p class="note">驻守免饷。按 E 随行，每 5 分钟按全队随行费加两成发饷。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
   let lastMarkup = '';
