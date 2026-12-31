@@ -2,11 +2,27 @@ import { V } from './land.js';
 
 // A theatre is an encounter area, not a claim about the precise location of a battle.
 export const columns=[
-  {id:1,bc:129,leader:'卫青',source:'上谷',start:[292,-267],route:[[272,-337],[232,-432],[214,-534]],field:'龙城',foe:8,size:11},
-  {id:2,bc:121,leader:'霍去病',source:'陇西',start:[-79,-48],route:[[-94,-104],[-118,-159]],field:'焉支山',foe:1,size:14},
-  {id:3,bc:119,leader:'霍去病',source:'代郡',start:[216,-168],route:[[216,-223],[267,-311],[298,-393],[315,-459]],field:'漠北东路 · 左贤王部',foe:8,size:18},
-  {id:4,bc:119,leader:'卫青',source:'定襄',start:[39,-226],route:[[31,-317],[4,-405],[-25,-522]],field:'漠北西路 · 单于本部',foe:6,size:16},
+  {id:1,bc:129,outcome:'告捷',record:'卫青出上谷，龙城告捷，斩获七百人',leader:'卫青',source:'上谷',start:[292,-267],route:[[272,-337],[232,-432],[214,-534]],field:'龙城',foe:8,size:11},
+  {id:2,bc:121,outcome:'告捷',record:'霍去病出陇西，过焉支山，鏖战皋兰，河西春战告捷',leader:'霍去病',source:'陇西',start:[-79,-48],route:[[-94,-104],[-118,-159]],field:'焉支山',foe:1,size:14},
+  {id:3,bc:119,outcome:'告捷',record:'霍去病击破左贤王部，封狼居胥',leader:'霍去病',source:'代郡',start:[216,-168],route:[[216,-223],[267,-311],[298,-393],[315,-459]],field:'漠北东路 · 左贤王部',foe:8,size:18},
+  {id:4,bc:119,outcome:'告捷',record:'卫青击退单于本部，单于突围逃走',leader:'卫青',source:'定襄',start:[39,-226],route:[[31,-317],[4,-405],[-25,-522]],field:'漠北西路 · 单于本部',foe:6,size:16},
 ];
+// The map simulates a detachment. Its casualties never decide the historical outcome.
+function dispatch(p,remaining){
+  return '史实 · '+p.record+'。演练 · '+(remaining==null?'沿途未遇敌军':'随征小队余 '+remaining+' 人');
+}
+function settled(phase){
+  return !['行军','交战'].includes(phase);
+}
+export function restoreDispatch(message){
+  for(const p of columns){
+    const prefix=p.leader+'部 · '+p.field+' · ';
+    if(!message.startsWith(prefix))continue;
+    const match=/^(告捷|失利|两败俱伤|撤军)，汉军余 (\d+) 人$/.exec(message.slice(prefix.length));
+    if(match)return dispatch(p,Number(match[2]));
+  }
+  return message;
+}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const members=(team,id)=>team.filter(u=>u.health&&u.campaign===id);
 const point=([x,z])=>({x,z});
@@ -18,9 +34,9 @@ export function createCampaigns(g,r,report){
       (a.id===p.foe?-1:distance(field,a.site))-(b.id===p.foe?-1:distance(field,b.site)));
     const pool=t=>g.enemies.filter(u=>u.camp===t.id&&u.health&&!u.march&&!u.watch&&!u.campaign&&!u.patrol&&!u.raid&&!u.dueling&&u.kind!=='boss');
     const src=foes.find(t=>pool(t).length>=3);
-    const state={id:p.id,start:g.time,phase:src?'行军':'无敌军'};
+    const state={id:p.id,start:g.time,phase:src?'行军':p.outcome};
     states.set(p.id,state);
-    if(!src){report(p.leader+'奉诏出塞，沿线已无可战敌军');return;}
+    if(!src){report(dispatch(p,null),5);return;}
     const team=pool(src).slice(0,p.size-1);
     const enemyTo=src.id===6?8:6;
     const dx=field.x-src.site.x,dz=field.z-src.site.z;
@@ -59,15 +75,15 @@ export function createCampaigns(g,r,report){
     const result=[];
     for(const p of columns){
       const s=states.get(p.id);
-      if(!s||!['行军','交战'].includes(s.phase))continue;
+      if(!s||settled(s.phase))continue;
       const friendly=members(army.allies,p.id),enemy=members(g.enemies,p.id);
       const lead=friendly.find(u=>u.commander)||friendly[0];
       result.push({...p,phase:s.phase,friendly,enemy,lead});
     }
     return result;
   }
-  function conclude(col,result){
-    states.get(col.id).phase=result;
+  function conclude(col){
+    states.get(col.id).phase=col.outcome;
     for(const u of col.enemy){
       delete u.campaign;u.march=null;u.nextThink=0;
       if(r.towns[u.camp].owned){
@@ -80,7 +96,7 @@ export function createCampaigns(g,r,report){
       u.march={mission:'北征',from:'capital',to:col.foe,when:g.time,index:0,
         points:[point(col.start)]};
     }
-    report(col.leader+'部 · '+col.field+' · '+result+'，汉军余 '+col.friendly.length+' 人',4);
+    report(dispatch(col,col.friendly.length),5);
   }
   function track(id){
     const col=active().find(t=>t.id===id);
@@ -99,17 +115,17 @@ export function createCampaigns(g,r,report){
     for(const col of live){
       const state=states.get(col.id);
       if(!col.friendly.length||!col.enemy.length){
-        conclude(col,col.friendly.length?'告捷':col.enemy.length?'失利':'两败俱伤');
+        conclude(col);
         continue;
       }
       if(col.phase==='行军'&&col.friendly.some(u=>col.enemy.some(v=>distance(u.pos,v.pos)<25))){
         state.phase='交战';report(col.leader+'部已在'+col.field+'接战，可在军图中追踪',4);
       }
-      if(g.time-state.start>210)conclude(col,'撤军');
+      if(g.time-state.start>210)conclude(col);
     }
     for(const u of [...army.allies])if(u.campaign){
       const s=states.get(u.campaign);
-      if(!['行军','交战'].includes(s.phase)&&(!u.march||g.time-u.march.when>145)){
+      if(settled(s.phase)&&(!u.march||g.time-u.march.when>145)){
         if(!r.courtPost(u))army.retire(u);
       }
     }
@@ -127,7 +143,7 @@ export function createCampaigns(g,r,report){
   }
   function restore(data=[]){
     states.clear();
-    for(const {id,phase,start} of data)states.set(id,{id,phase,start});
+    for(const {id,phase,start} of data)states.set(id,{id,phase:settled(phase)?columns.find(p=>p.id===id).outcome:phase,start});
   }
   return {step,active,track,valid,restore,snapshot:()=>[...states.values()].map(s=>({...s}))};
 }

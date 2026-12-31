@@ -20,7 +20,8 @@ export function yearName(bc) {
   const [start, name, offset = 1] = eras.find(([y], i) => bc <= y && bc > (eras[i + 1]?.[0] ?? 0));
   return name + '〇元二三四五六'[offset + start - bc] + '年';
 }
-const [longxi, jiuquan, yumen, youbeiping] = landmarks;
+const [longxi, jiuquan, yumen] = landmarks;
+const shanggu = landmarks.find(s=>s.name==='上谷');
 const [shangjun, qilian, mayi, shuofang, mobei, dunhuang] = camps;
 const field = (site, text) => ({ site, text, type: 'field' });
 const duty = (site, text, type, range = 30) => ({ site, text, type, range });
@@ -50,9 +51,9 @@ export const episodes = [
   [
     129, 120,
     '四路出塞',
-    '汉军分四路出击。卫青由上谷出兵，进至龙城，各路战果相差很大。',
-    '卫青正由上谷奔袭龙城。按 M 可追踪此路汉军，也可前往右北平点燃烽火。',
-    [field(youbeiping, '在右北平取柴，点燃北台')],
+    '四将各率万骑出塞。卫青出上谷，至龙城斩获七百人，获爵关内侯。公孙贺无功，公孙敖损失七千骑，李广被俘后逃归。',
+    '我留在上谷守烽燧，替出塞的骑兵备好烽火。按 M 可追踪卫青的随征小队。',
+    [field(shanggu, '在上谷取柴，点燃北台')],
   ],
   [
     127, 180,
@@ -78,7 +79,7 @@ export const episodes = [
   [
     119, 240,
     '漠北决战',
-    '卫青、霍去病各率大军深入漠北。霍去病击左贤王部，封狼居胥，汉军也损失惨重。',
+    '卫青、霍去病各率大军深入漠北。卫青击退单于本部，单于突围。霍去病击破左贤王部，封狼居胥。汉军也付出沉重代价。',
     '天子命霍去病出代郡击左贤王，卫青出定襄迎战单于。按 M 可追踪两路汉军，率部支援。',
     [duty(mobei, '在漠北集结三名随军，按 E 立旗', 'escort', 36)],
   ],

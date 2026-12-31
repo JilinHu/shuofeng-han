@@ -278,7 +278,7 @@ export function createJournal(g, openPage, resume) {
         <div class="stamp" data-state="${state}">${badge}</div>
       </div>
       <div class="entry"><b>史实</b><p>${e.fact}</p></div>
-      <div class="entry voice"><b>行记</b><p>${e.voice}</p></div>
+      <div class="entry voice"><b>演义</b><p>${e.voice}</p></div>
       <div class="orders">${
         e.steps.length
           ? `

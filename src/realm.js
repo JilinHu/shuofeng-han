@@ -3,7 +3,7 @@ import { V } from './land.js';
 import { bounds, trunkRoads as roads } from './terrain.js';
 import { plans, inside } from './cities.js';
 import { watchPosts, watchRoute } from './stations.js';
-import {createCampaigns} from './campaigns.js';
+import {createCampaigns,restoreDispatch} from './campaigns.js';
 export const officers = [
   {
     name: '李广',
@@ -441,7 +441,7 @@ export function createRealm(g, say) {
       if (towns[base(u)]?.owned && !fits(u,towns[base(u)])) u.reserve = true;
     }
     redistribute();
-    r.news.splice(0, r.news.length, ...data.news.map(reportState));
+    r.news.splice(0, r.news.length, ...data.news.map(n=>({...reportState(n),message:restoreDispatch(n.message)})));
     r.hired.clear();
     for (const i of data.hired) {
       const u = A.allies[i];

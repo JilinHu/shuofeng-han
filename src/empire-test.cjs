@@ -27,6 +27,27 @@ const {Scene}=require('three');
  assert.equal(g.history.progress,.5);assert.equal(g.enemies.length,231);assert.equal(r.list.length,20);
  assert(codec.valid(JSON.parse(codec.encode())));
  console.log('OK geography, equal drills, migration');
+ {
+   const {g,codec}=make();
+   g.history.step((141-129)*288);
+   g.realm.step();
+   const campaign=g.realm.campaigns;
+   const original=JSON.parse(codec.encode());
+   assert.match(g.history.event.fact,/龙城斩获七百人/);
+   assert.match(g.history.field.targets()[0].name,/上谷/);
+   for(const u of campaign.active()[0].friendly)u.health=0;
+   campaign.step();
+   assert.equal(campaign.snapshot()[0].phase,'告捷');
+   assert.match(g.realm.news[0].message,/龙城告捷.*小队余 0 人/);
+   original.realm.campaigns[0].phase='失利';
+   original.realm.news[0].message='卫青部 · 龙城 · 失利，汉军余 0 人';
+   assert(codec.valid(original));
+   codec.apply(original);
+   assert.equal(campaign.snapshot()[0].phase,'告捷');
+   assert.match(g.realm.news[0].message,/龙城告捷.*小队余 0 人/);
+   assert(codec.valid(JSON.parse(codec.encode())));
+   console.log('OK Longcheng history survives loss of detachment and legacy reload');
+ }
  for(const year of [129,121,119]){
    const {g,codec}=make();
    g.history.step((141-year)*288);
@@ -54,6 +75,9 @@ const {Scene}=require('three');
        if(t.enemy.some(e=>e.health<e.maxHP)||t.friendly.some(e=>e.health<e.maxHP))loss.add(t.id);
      }
    }
+   g.time+=211;
+   stats.step();
+   assert(stats.snapshot().every(s=>s.phase==='告捷'));
    console.log(year,stats.snapshot(),contact,loss);
    assert.equal(contact.size,cols.length);assert.equal(loss.size,cols.length);
    assert(codec.valid(JSON.parse(codec.encode())));

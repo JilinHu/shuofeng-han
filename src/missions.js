@@ -1,7 +1,8 @@
 // Locations below are stage directions for the fictional campaign, not historical claims.
 import { capital, camps, landmarks } from './world.js';
 import { V } from './land.js';
-const [longxi, wine, yumen, east] = landmarks;
+const [longxi, wine, yumen] = landmarks;
+const shanggu = landmarks.find(s=>s.name==='上谷');
 const [north, hills, mayi, river, desert, west] = camps;
 const point = (site, dx, dz, name, model, prompt, line, seconds = 1) => ({
   x: site.x + dx,
@@ -88,8 +89,8 @@ const routes = {
   ],
   129: [
     [
-      point(east, -5, 4, '右北平 · 柴堆', 'crate', '取干柴', '燧卒 · 北台的柴全湿了，取一捆干柴来。'),
-      fire(east, 6, -5, '右北平 · 北台'),
+      point(shanggu, -5, 4, '上谷 · 柴堆', 'crate', '取干柴', '燧卒 · 北台的柴全湿了，取一捆干柴来。'),
+      fire(shanggu, 6, -5, '上谷 · 北台'),
     ],
   ],
   127: [[flag(river, -6, 30, '朔方 · 戍旗')]],
