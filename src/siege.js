@@ -87,7 +87,7 @@ export function createSiege(scene,level,g,burst,say,audio) {
     }
   }
   function damage(c,amount) {
-    if(!c || c.mode!=='sealed')return false;
+    if(g.parley?.active || !c || c.mode!=='sealed')return false;
     c.hp=Math.max(0,c.hp-amount);c.last=g.time;
     if(distance(g.p,c)<48){
       burst({x:c.x+(Math.random()-.5)*4,z:c.front+.46},c.hp?9:34,'spark');
@@ -189,5 +189,8 @@ export function createSiege(scene,level,g,burst,say,audio) {
       set(c,v?.mode??'quiet');c.angle=c.mode==='sealed'?0:1;c.posed=false;
     });
   }
-  return {gates,step,hit,charge,obstacle,barred,tactics,route,snapshot,valid,restore,get local(){return local;}};
+  function answer(c,open){
+    if(c.mode!=='breach'){set(c,open?'sortie':'sealed');c.last=g.time;}
+  }
+  return {gates,answer,step,hit,charge,obstacle,barred,tactics,route,snapshot,valid,restore,get local(){return local;}};
 }

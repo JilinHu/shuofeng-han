@@ -10,7 +10,7 @@ export function createArmory(g,open,close,say) {
   const panel=$('armory'), gear=g.gear;
   panel.innerHTML='<div class="armHead"><b>武器架</b>主将专用　·　换装不消耗钱粮</div><div id="weaponList">'+
     items.map(([kind,subtitle,action,alt,art],i)=>'<button data-weapon="'+kind+'"><kbd>'+(i+1)+'</kbd><em>已装备</em><svg viewBox="0 0 140 100" fill="none" stroke="#e6bd78" stroke-width="2" stroke-linejoin="round">'+art+'</svg><strong>'+weapons[kind]+'</strong><small>'+subtitle+'</small><span>'+action+'</span><span>'+alt+'</span></button>').join('')+
-    '</div><div class="armFoot"><span>骑马持矛时按住右键冲锋，其他武器仍可按住 K 冲锋。决斗时右键防御。</span><button id="hone">磨砺兵刃</button></div>';
+    '</div><div class="armFoot"><span>骑马持矛时按住右键冲锋，其他武器仍可按住 K 冲锋。单挑时按 J 或左键出枪。</span><button id="hone">磨砺兵刃</button></div>';
   const buttons=[...panel.querySelectorAll('[data-weapon]')];
   g.onRack=()=>{
     for(const b of buttons) b.classList.toggle('chosen',b.dataset.weapon===gear.kind);

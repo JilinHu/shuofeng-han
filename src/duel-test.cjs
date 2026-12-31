@@ -1,5 +1,4 @@
-// CPU-only. Use real movement, army, reward and save code. Script only the
-// rival's precommitted move, so assertions are independent of the random seed.
+// Real movement, five passes, timing, damage, rewards and save restoration.
 const assert = require('node:assert/strict');
 const { Scene } = require('three');
 
@@ -7,39 +6,15 @@ async function main() {
   const { createBattle } = await import('./battle.js');
   const { addPostObstacles } = await import('./posts.js');
   const { createSaveData } = await import('./save.js');
-  const { scaledDamage } = await import('./army.js');
-  const { decide, ideal, half, side, windowSize, tie } = await import('./duel.js');
+  const { decide, ideal, half, side, windowSize } = await import('./duel.js');
   const strike = (offset = 0) => ({ action: 'strike', offset });
-  const guard = (offset = 0) => ({ action: 'guard', offset });
   const dt = 1 / 60;
   const pos = (u) => u.pos || u.p;
   const ignore = () => {};
 
   assert.equal(windowSize, 0.25);
-  assert.equal(tie, 0.045);
-  for (const [a, b, winner, factor] of [
-    [strike(), null, 0, 2],
-    [strike(-0.25), null, 0, 2],
-    [strike(0.25), guard(0.251), 0, 2],
-    [strike(-0.251), null, -1, 0],
-    [strike(0.251), guard(), -1, 0],
-    [strike(-0.21), guard(0.25), 1, 0.5],
-    [guard(-0.25), strike(0.15), 0, 0.5],
-    [guard(-0.251), strike(0.23), 1, 2],
-    [guard(), guard(), -1, 0],
-    [null, null, -1, 0],
-    [strike(-0.1), strike(0.1), -1, 0],
-    [strike(0.2), strike(-0.155), -1, 0],
-    [strike(0.2), strike(-0.154), 1, 2],
-    [strike(0.03), strike(-0.21), 0, 2],
-  ]) {
-    const result = decide(a, b), reverse = decide(b, a);
-    assert.equal(result.winner, winner);
-    assert.equal(result.factor, factor);
-    assert.equal(reverse.winner, winner < 0 ? -1 : 1 - winner);
-    assert.equal(reverse.factor, factor);
-  }
-  console.log('OK symmetric decisions, timing edges, attack, parry, ties and misses');
+  for (const offset of [-.25,0,.25]) assert.equal(decide(strike(offset)).winner,0);
+  for (const input of [null, strike(-.251), strike(.251)]) assert.equal(decide(input).winner,1);
 
   function fixture(name = 'player') {
     const level = { obstacles: [], things: [] };
@@ -114,16 +89,16 @@ async function main() {
       assert(state().pair[0] === mine() && state().pair[1] === foe(), 'stale unit reference');
       assert(mine().dueling && foe().dueling);
     }
-    function charge(n, action, rival, losses, save = false) {
+    function charge(n, action, losses, save = false) {
       until(() => state()?.stage === 'pass' && state().round === n);
       const initial = pos(mine()).clone(), hp = health();
       assert(Math.abs(initial.distanceTo(foe().pos) - 2 * Math.hypot(half, side)) < 0.06);
-      state().theirs = { ...rival };
+      assert(!d.input('guard'));
       if (action) {
         until(() => state().t >= ideal + action.offset);
         assert(d.input(action.action));
         assert(!d.input('strike'), 'second action accepted');
-        assert.deepEqual(state().theirs, rival);
+
         if (save) reload();
       }
       until(() => !!state()?.result);
@@ -132,7 +107,7 @@ async function main() {
       if (!mine().health || !foe().health) return;
       if (save) reload();
       until(() => state().stage !== 'pass');
-      assert.equal(state().stage, n === 3 ? 'finish' : 'turn');
+      assert.equal(state().stage, n === 5 ? 'finish' : 'turn');
       assert(pos(mine()).distanceTo(initial) > 2 * half - 0.1);
       assert(foe().pos.distanceTo(initial) < 2 * side + 0.1, 'riders did not cross');
       assert.deepEqual(health(), hp.map((v, i) => v - losses[i]), 'double hit');
@@ -140,65 +115,50 @@ async function main() {
     return { g, d, foe, mine, state, until, start, reload, charge, codec };
   }
 
-  const enemyVsPlayer = scaledDamage(28 * 1.4 * 0.78, 'front');
   {
-    const { g, d, foe, start, reload, charge, state, until, codec } = fixture();
-    // Measure an ordinary frontal mounted thrust, excluding random blocking.
-    const enemy = foe();
-    enemy.guardAt = g.time + 3;
-    const base = g.army.damage(enemy, 63, enemy.yaw + Math.PI);
-    assert.equal(base, scaledDamage(63, 'front', true));
-    enemy.health = enemy.maxHP;
-    const legacy = codec.snapshot();
-    delete legacy.duel;
-    assert(codec.valid(legacy));
+    const {g,start,charge,state,reload,until,foe}=fixture();
     start();
     reload();
-    charge(1, strike(), strike(0.3), [0, 2 * base], true);
+    charge(1,strike(),[0,145],true);
+    charge(2,strike(-.32),[20,0]);
+    charge(3,strike(.15),[0,106]);
+    charge(4,null,[20,0]);
     reload();
-    charge(2, guard(), strike(), [0, Math.round(enemyVsPlayer / 2)]);
-    charge(3, strike(), guard(), [Math.round(base / 2), 0]);
-    assert.deepEqual(state().score, [2, 1]);
-    reload();
-    until(() => !state());
-    assert(g.ride && !g.dueling && !foe().dueling && d.cooldown > 0);
-    assert(d.start(), 'no delay between duels');
-    assert.match(g.realm.news[0].message, /2 比 1/);
-    codec.apply(legacy);
-    assert(!state());
-    console.log('OK player, three passes, real damage, both parries, saved formation, pass, turn and finish');
+    charge(5,strike(),[0,foe().health]);
+    assert.deepEqual(state().score,[3,2]);
+    until(()=>!state());
+    assert.equal(g.playerKills,1);
+    assert.equal(foe().health,0);
+    console.log('OK full-health commander defeated in five passes, save and reload');
   }
   {
-    const { g, d, mine, start, reload, charge, state, until } = fixture('卫青');
-    const spectator = g.p.clone();
-    const base = scaledDamage(26 * g.army.weapon(mine()), 'front');
-    const incoming = scaledDamage(44 * 1.4 * 0.86, 'front');
+    const {start,charge,state,until,reload,foe}=fixture('卫青');
     start();
-    charge(1, strike(), strike(-0.02), [0, 0]);
-    charge(2, strike(0.03), strike(-0.2), [0, 2 * base], true);
-    charge(3, strike(-0.2), strike(0.02), [2 * incoming, 0]);
-    assert.deepEqual(state().score, [1, 1]);
+    charge(1,null,[70,0]);
+    charge(2,strike(.32),[70,0]);
+    charge(3,strike(),[0,145]);
+    charge(4,strike(-.32),[70,0]);
+    charge(5,strike(),[0,145]);
+    assert.deepEqual(state().score,[2,3]);
     reload();
-    until(() => !d.state);
-    assert(g.p.equals(spectator) && !mine().dueling && mine().following);
-    assert.match(g.realm.news[0].message, /平局/);
-    console.log('OK Wei Qing rode in both directions, timing wins, losses, ties and spectator continuity');
+    until(()=>!state());
+    assert(foe().health);
+    console.log('OK two wins do not execute the rival');
   }
   {
-    const { start, state, charge } = fixture();
+    const {start,charge,until,foe}=fixture('卫青');
     start();
-    charge(1, guard(), guard(), [0, 0]);
-    charge(2, strike(-0.32), strike(0.3), [0, 0]);
-    charge(3, guard(0.31), strike(), [2 * enemyVsPlayer, 0]);
-    assert.deepEqual(state().score, [0, 1]);
-    console.log('OK two guards, early miss and late guard in actual passes');
+    for(let i=1;i<=3;i++)charge(i,strike(),[0,145]);
+    charge(4,null,[70,0]);
+    charge(5,null,[70,foe().health]);
+    until(()=>!foe().health);
   }
   for (const name of ['player', '李广']) {
     const { g, foe, charge, state, start, until, codec } = fixture(name);
     const cash = g.realm.coins, fame = g.court.prestige, personal = name === 'player';
     foe().health = 1;
     start();
-    charge(1, personal ? strike() : guard(), strike(0.2), [0, 1]);
+    charge(1, strike(), [0, 1]);
     until(() => !state());
     g.court.refresh();
     assert.equal(g.kills, 1);
@@ -214,7 +174,7 @@ async function main() {
     const rider = mine(), opponent = foe();
     rider.health = 1;
     start();
-    charge(1, null, strike(), [1, 0]);
+    charge(1, null, [1, 0]);
     until(() => !state());
     assert(!rider.dueling && !opponent.dueling);
     assert.equal(g.kills, 0);

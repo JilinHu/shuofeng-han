@@ -6,6 +6,7 @@ import { createCourt } from './court.js';
 import { createArmy, arcOfHit, scaledDamage } from './army.js';
 import { createHorse } from './horse.js';
 import { createRecall } from './recall.js';
+import { createParley } from './parley.js';
 import { createDuel } from './duel.js';
 import { createSiege } from './siege.js';
 import { fullDraw, sweepYaw, sweepStart, sweepEnd, sweepDuration } from './sweep.js';
@@ -186,6 +187,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
   const hit = g.army.damage;
   g.racks = level.things.filter(o => o.kind === 'rack');
   const gear = g.gear = createWeapons(g, level, audio, say, burst, blockedPath);
+  g.parley = createParley(g,collide,say);
   g.velocity = V();
   g.selectSoldier = () => {
     if (g.transfer || g.dead) return null;
@@ -236,6 +238,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     horseLast = -1,
     horsePoseAt = 0;
   function reset(full = false) {
+    g.parley.restore();
     if(full)g.siege.restore();
     gear.restore(full ? undefined : gear.snapshot());
     cancelSweep();
@@ -727,7 +730,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     g.hit=g.time;g.flash='百姓受伤 · 正在避险';
   }
   function wound(e, raw = 17, ranged = false, incoming = 0, duel = false) {
-    if ((!duel && (g.duel.state || g.time - g.hurt < 0.52)) || g.dead || g.transfer) return;
+    if ((!duel && (g.parley.active || g.duel.state || g.time - g.hurt < 0.52)) || g.dead || g.transfer) return;
     const bearing = ranged ? incoming + pi : angle(p, e.pos);
     const shield = gear.kind === 'sword';
     if (!duel && g.guard && cos(bearing - g.facing) > (shield ? -0.15 : 0.04) && g.energy >= (shield ? 3 : 8)) {
@@ -816,12 +819,13 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     const t = g.time;
     if (whistle && t >= whistle - 0.8 && t - dt < whistle - 0.8) audio.play('whistle');
     g.siege.step(dt);
+    g.parley.step(dt);
     const x = clamp((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (k.jx || 0), -1, 1),
       z = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - (k.jy || 0), -1, 1);
     const run = k.ShiftLeft || k.ShiftRight;
-    gear.step(k, using || (g.ride && k.KeyK));
+    gear.step(k, g.parley.active || using || (g.ride && k.KeyK));
     gear.updateShots(dt);
-    if (g.duel.state) {
+    if (g.duel.state || g.parley.active) {
       if (press) cancelSweep();
       vx = vz = horseSpeed = sideSpeed = chargeTimer = 0;
       g.charging = g.guard = false;
@@ -1021,7 +1025,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     g.history.step(dt);
     g.court.step();
     g.realm.step();
-    g.target = g.duel.state ? null : findTarget();
+    g.target = g.duel.state || g.parley.active ? null : findTarget();
   }
   function draw(dt) {
     drawTowers?.();

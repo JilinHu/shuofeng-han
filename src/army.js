@@ -594,7 +594,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     return army.order === 'charge' && a.following && a.kind === 'horse' && a.lanceReady && g.time < commandUntil;
   }
   function orderTroops(n) {
-    if (g.dead) return;
+    if (g.dead || g.parley?.active) return;
     if (n === 4) {
       // Use the player's location, never the map selection or nearest distant town.
       const town = g.realm?.home();
@@ -672,7 +672,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       }
       return;
     }
-    if (t < raidAt || g.realm?.towns[0].owned || g.siege?.gates[0]?.mode==='sealed') return;
+    if (g.parley?.active || t < raidAt || g.realm?.towns[0].owned || g.siege?.gates[0]?.mode==='sealed') return;
     raidAt = t + 10;
     if (!enemies.some((a) => a.camp === 0 && a.kind === 'boss' && a.health)) return;
     const group = enemies.filter(
@@ -751,7 +751,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     return t&&!a.watch&&!a.patrol&&a.kind!=='boss'?t.training:a.kind;
   }
   function damage(a, raw, angle, force = 0, charge = false, source = 'player', duel = false) {
-    if (!a.health || (a.dueling && !duel)) return;
+    if (g.parley?.held(a) || !a.health || (a.dueling && !duel)) return;
     const t = g.time,
       personal = source === 'player',
       armor = a.kind === 'shield';
@@ -1133,7 +1133,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       return;
     }
     let enemy = a.enemy,
-      range = horse ? 24 : a.kind === 'bow' ? 30 : 16;
+      range = g.parley?.engaging(a) ? 76 : horse ? 24 : a.kind === 'bow' ? 30 : 16;
     const returning = a.march?.mission === '回銮';
     if (returning) a.target = null;
     else if (t >= a.nextThink || (a.target && !a.target.health)) {
@@ -1141,7 +1141,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         const nearHero = !g.dead && !g.duel?.state && sq(q, g.p) < range * range;
         const ally = closest(a, allies, range);
         a.target = nearHero && (!ally || sq(q, g.p) < sq(ally.pos, q) * 1.25) ? g : ally;
-        if (!a.raid && !a.march && sq(a.home, q) > 45 ** 2) a.target = null;
+        if (!g.parley?.engaging(a) && !a.raid && !a.march && sq(a.home, q) > 45 ** 2) a.target = null;
       } else {
         const d = a.following
           ? charging(a)
@@ -1158,7 +1158,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         )
           a.target = null;
       }
-      if (a.watch && a.target && sq(point(a.target), camps[enemy ? a.camp : a.base]) > 21 ** 2)
+      if (a.watch && !g.parley?.engaging(a) && a.target && sq(point(a.target), camps[enemy ? a.camp : a.base]) > 21 ** 2)
         a.target = null;
       a.nextThink = t + 0.14;
     }
@@ -1298,7 +1298,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     for (const list of [allies, enemies])
       for (const a of list) {
-        if (a.dueling) continue;
+        if (a.dueling || g.parley?.held(a)) continue;
+        if (a.enemy && !a.health && g.parley?.active?.town.id===a.camp) continue;
         if (g.duel?.state && a.health && g.duel.clearLane(a, dt)) continue;
         if (!a.health && (!a.enemy || t < a.respawn || g.realm?.towns[a.camp]?.owned) && t - a.since > 1)
           continue;

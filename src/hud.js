@@ -14,7 +14,7 @@ const help = [
   ['F · P', '召集本城驻军 / 人物近景'],
   ['1 · 2 · 3', '骑兵冲锋（三倍首击，15秒） / 弓手齐射（三箭，30秒） / 回防'],
   ['T · 滚轮', '战场俯瞰 / 拉近拉远'],
-  ['X · J / K', '向敌将邀战 / 决斗出枪、格挡'],
+  ['5 · X · J', '城前谈判 / 邀战 / 金区出枪，五合三胜斩将'],
   ['I · E', '标记最近武器架 / 靠近换装'],
   ['左键 · J', '突刺、挥剑、拉弓或连射'],
   ['长按左键', '近战蓄力横扫，1.2 秒满力，松手出招'],
@@ -214,6 +214,7 @@ export function createHud(g, level, town) {
           $('bossHP').style.transform='scaleX('+gate.hp/gate.max+')';
         }
       }
+      if(g.parley.active) text('mission',realm.label(g.parley.active.town)+'　守军出城迎战');
       const here = realm.home();
       text('allText', here ? '召集' + realm.label(here) : '本城随行');
       const wp = g.waypoint;

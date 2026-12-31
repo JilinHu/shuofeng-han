@@ -6,7 +6,13 @@ export function createDuelView(g,level,notice,clearInput) {
   const challenge=document.createElement('button');
   challenge.id='challenge';
   challenge.hidden=true;
-  document.getElementById('siege').append(challenge);
+  const talks=document.createElement('button'), commands=document.createElement('div');
+  commands.id='fieldCommands';
+  talks.id='parley';
+  talks.hidden=true;
+  talks.onclick=()=>{g.parley.request();document.getElementById('world')?.focus();};
+  commands.append(talks,challenge);
+  document.getElementById('siege').append(commands);
   const view=document.createElement('div');
   view.id='duelView';
   view.hidden=true;
@@ -14,8 +20,8 @@ export function createDuelView(g,level,notice,clearInput) {
   view.innerHTML=`
     <div id="duelSelect" hidden>
       <small>阵 前 邀 战</small><h2></h2>
-      <p>两骑对冲三合。游标进入金区时按 J 出枪或 K 格挡，每合只能出手一次。</p>
-      <p>命中造成双倍伤害。格挡成功，出枪者承受普通伤害的一半。双方出枪时，离金线近者胜，难分先后则无伤。</p>
+      <p>五合三胜。游标进入金区时按 J 或左键出枪，每合只认第一次攻击。</p>
+      <p>越接近金线，伤害越高。错过时机将被反击。五合结束赢下至少三合即可斩将，气血耗尽则提前结束。</p>
       <div id="duelRoster"></div>
       <div class="duelFooter"><span>选择出战者，由你操控</span><button id="decline">取消 Esc</button></div>
     </div>
@@ -29,7 +35,7 @@ export function createDuelView(g,level,notice,clearInput) {
         <b id="orderCue"></b>
         <div id="duelTrack"><i></i><em></em></div>
         <div id="duelChoices"><button data-move="strike"><kbd>J</kbd> 出枪 <small>左键</small></button>
-          <button data-move="guard"><kbd>K</kbd> 格挡 <small>右键</small></button></div>
+</div>
       </div>
     </div>`;
   const get=(id)=>view.querySelector('#'+id), select=get('duelSelect'), roster=get('duelRoster'),
@@ -56,6 +62,7 @@ export function createDuelView(g,level,notice,clearInput) {
     update();
   }
   function show() {
+    if(g.parley.active)return;
     const rival=duel.enemy();
     if(!rival) return notice('靠近敌方守将至 48 米内，再按 X 邀战');
     if(duel.cooldown) return notice('整备中，还需 '+Math.ceil(duel.cooldown)+' 秒');
@@ -94,7 +101,6 @@ export function createDuelView(g,level,notice,clearInput) {
     }
     if(duel.state) {
       if(code==='primary'||code==='KeyJ') duel.input('strike');
-      if(code==='alt'||code==='KeyK') duel.input('guard');
       return true;
     }
     if(code!=='KeyX') return false;
@@ -107,10 +113,23 @@ export function createDuelView(g,level,notice,clearInput) {
     if(hud.classList.contains('dueling')!==!!s) hud.classList.toggle('dueling',!!s);
     view.hidden=!s && !foe;
     field.hidden=!s;
+    const line=g.parley.active;
+    if(line){
+      talks.hidden=false;
+      challenge.hidden=true;
+      talks.disabled=true;
+      set(talks,line.formed?'列阵已毕 · 即将开战':'两军停战 · 守军列阵 '+line.ready+' / '+line.orders.size);
+      nextCheck=0;
+      return;
+    }
     if(!s) {
       lastLane=null;
       if(g.time>=nextCheck) {
         nextCheck=g.time+0.14;
+        const town=g.parley.candidate();
+        talks.disabled=false;
+        talks.hidden=!town || !!foe;
+        if(town)set(talks,'5　谈判 · '+g.realm.label(town));
         const rival=duel.enemy();
         challenge.hidden=!rival||!!foe||!!g.dead||!!g.transfer;
         if(rival) set(challenge,duel.cooldown ? '整备 '+Math.ceil(duel.cooldown)+' 秒'
@@ -118,14 +137,14 @@ export function createDuelView(g,level,notice,clearInput) {
       }
       return;
     }
-    challenge.hidden=true;
+    challenge.hidden=talks.hidden=true;
     fighters.forEach(({name,hp},i)=>{
       const u=s.pair[i];
       set(name,u===g?'我方 · 主将':i?u.name:u.commander);
       hp.style.transform='scaleX('+clamp(u.health/(u.maxHP||100),0,1)+')';
     });
     set(score,s.score.join('  ·  '));
-    set(round,s.stage==='finish'?'三合已毕':'第'+['','一','二','三'][s.round]+'合');
+    set(round,s.stage==='finish'?'五合已毕':'第'+['','一','二','三','四','五'][s.round]+'合 / 五合');
     const passing=s.stage==='pass', error=s.t-ideal;
     const live=passing && !s.mine && abs(error)<=windowSize;
     const active=s.mine && abs(s.mine.offset)<=windowSize;
@@ -142,9 +161,8 @@ export function createDuelView(g,level,notice,clearInput) {
     if(s.stage==='form') msg='两骑列阵　·　金区内出手，越接近中线越好';
     else if(s.stage==='finish') msg=s.score[0]===s.score[1]?'不分胜负':s.score[0]>s.score[1]?'我方得胜':'敌将得胜';
     else if(s.stage==='turn') msg='回马再战　·　下一合准备';
-    else if(result) msg=result.winner<0 ? result.reason+'　·　双方无伤'
-      : (result.winner?'敌将':'我方')+result.reason+(result.factor===2?'　·　双倍伤害':'　·　反震半伤');
-    else if(s.mine) msg=active ? (s.mine.action==='strike'?'已出枪':'已架枪格挡')
+    else if(result) msg=result.reason+(result.winner?'　·　敌将反击':'');
+    else if(s.mine) msg=active ? '已出枪'
       : s.mine.offset<0?'出手过早':'出手过迟';
     else msg=live?'此刻出手！':error>windowSize?'错过时机':'游标进入金区时出手';
     set(cue,msg);

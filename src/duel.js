@@ -1,34 +1,22 @@
 import { V, pi, tau, sin, cos, atan2, hypot, abs, clamp, min, max } from './land.js';
 import { detour } from './detour.js';
-import { scaledDamage } from './army.js';
 import { bounds } from './terrain.js';
 
 // One continuous pass, then a half-circle at each end to bring both spear arms
 // back to the inside of the lane. Distances are in metres and times in seconds.
 export const run = 4.15, turnTime = 1.16, half = 12.6, side = 0.825;
 const cross = run * Math.acos(1.55 / half) / pi;
-export const ideal = cross - 0.54, windowSize = 0.25, tie = 0.045;
+export const ideal = cross - 0.54, windowSize = 0.25, rounds = 5;
 const point = (u) => u.pos || u.p;
 const gap = (a,b) => hypot(a.x - b.x, a.z - b.z);
 const facing = (a,b) => atan2(b.x-a.x,b.z-a.z);
-const validHit = (v) => v && abs(v.offset) <= windowSize + 1e-8;
-const opposite = (i) => 1 - i;
+const validHit = (v) => v?.action === 'strike' && abs(v.offset) <= windowSize + 1e-8;
 const phaseNames = ['form','pass','turn','finish'];
 
-// Judge both inputs at the same instant, never by event delivery order.
-export function decide(mine, theirs) {
-  const pair = [mine, theirs].map((v) => validHit(v) ? v.action : null);
-  const strikes = pair.map((v) => v === 'strike');
-  if (strikes[0] && strikes[1]) {
-    const diff = abs(mine.offset) - abs(theirs.offset);
-    if (abs(diff) <= tie + 1e-8) return { winner: -1, reason: '同时出枪', factor: 0 };
-    return { winner: Number(diff > 0), reason: '抢得先机', factor: 2 };
-  }
-  if (!strikes[0] && !strikes[1])
-    return { winner: -1, reason: pair.every(Boolean) ? '双方守势' : '交错而过', factor: 0 };
-  const i = Number(strikes[1]);
-  return pair[1-i] === 'guard' ? {winner: 1-i, reason:'格挡反震', factor: 0.5}
-    : {winner: i, reason:'突刺命中', factor: 2};
+// Only the first attack in each pass counts. No random rival roll.
+export function decide(mine) {
+  if (!validHit(mine)) return { winner:1, reason:!mine ? '未出枪' : mine.offset<0 ? '出枪过早' : '出枪过迟' };
+  return { winner:0, reason:abs(mine.offset)<=.08 ? '正中金线' : '突刺命中' };
 }
 
 function mark(lane, along, across) {
@@ -124,6 +112,7 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     }
   }
   function start(name = 'player', foe = enemy()) {
+    if (g.parley?.active) return '守军正在列阵';
     if (s || g.transfer || g.dead || g.p.y > 0.01 || g.calling) return '请先停稳再邀战';
     if (cooldown > g.time) return '整备中，还需 ' + Math.ceil(cooldown - g.time) + ' 秒';
     const a = name === 'player' ? g : g.realm.hired.get(name);
@@ -134,7 +123,7 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     const routes=[route(a,post(lane,1)), route(foe,post(lane,-1))];
     if (!routes.every((p)=>p.length)) return '通道受阻，请在空地邀战';
     s = { pair:[a,foe], who:name, lane, routes, stage:'form', round:1, t:0, score:[0,0],
-      mine:null, theirs:null, result:null };
+      mine:null, result:null };
     lock(s.pair);
     audio.play('neigh');
     return '';
@@ -154,14 +143,14 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
       }
     }
     const hero = pair[0] === g ? '我方' : pair[0].commander;
-    const result = pair[0].health <= 0 ? pair[1].name + '胜' : pair[1].health <= 0 ? hero + '胜'
+    const result = pair[0].health <= 0 ? pair[1].name + '胜' : pair[1].health <= 0 ? hero + '斩将'
       : score[0]===score[1] ? '平局' : (score[0]>score[1] ? hero : pair[1].name)+'胜';
     if (!silent) g.realm.report('决斗 · '+hero+' 对 '+pair[1].name+'　'+score.join(' 比 ')+'　'+result, 3.6);
     s=null;
     cooldown=g.time+10;
   }
   function input(action) {
-    if (s?.stage !== 'pass' || s.mine || !['strike','guard'].includes(action) || s.result) return false;
+    if (s?.stage !== 'pass' || s.mine || action !== 'strike' || s.result) return false;
     s.mine={action, offset:s.t-ideal};
     return true;
   }
@@ -169,29 +158,29 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     s.stage='pass';
     s.result=s.mine=null;
     s.t=0;
-    // Decide before the player commits. The rival never reads the player's button.
-    s.theirs={action:Math.random()<0.7?'strike':'guard', offset:(Math.random()-0.5)*0.61};
     audio.play('charge');
   }
-  function normal(u, victim) {
-    if (u===g) return scaledDamage(63 + (g.buff>g.time?24:0) + (g.sharp>0?25:0), 'front', true);
-    if (victim===g) return scaledDamage(28*A.weapon(u)*0.78,'front');
-    const raw={boss:44, horse:37, shield:26, spear:33, bow:29}[u.kind];
-    return scaledDamage(raw*A.weapon(u)*(victim.officer?0.86:1),'front');
-  }
   function settle() {
-    const result=s.result=decide(s.mine,s.theirs);
-    if (!result.factor) return;
-    const winner=s.pair[result.winner], loser=s.pair[opposite(result.winner)];
-    const blocked=result.factor===0.5, attacker=blocked?loser:winner;
-    const amount=max(1,Math.round(result.factor*normal(attacker,blocked?winner:loser)));
-    if (attacker===g && g.sharp) g.sharp--;
-    if (loser===g) wound(winner, amount, false, 0, true);
-    else A.damage(loser, amount, facing(point(winner),point(loser)), 0, false,
-      winner===g?'player':'melee', true);
+    const result=s.result=decide(s.mine);
+    const [hero,foe]=s.pair;
     s.score[result.winner]++;
-    if (blocked) { A.blocks++; audio.play('block'); }
-    burst(s.lane,blocked ? 20 : 13,'clash');
+    const won=s.round===rounds && s.score[0]>=3;
+    if (!result.winner) {
+      const fraction=abs(s.mine?.offset ?? 1)<=.08 ? .22 : .16;
+      const amount=won ? foe.health : Math.max(1, Math.round(foe.maxHP*fraction));
+      if (hero===g && g.sharp) g.sharp--;
+      A.damage(foe,amount,facing(point(hero),foe.pos),0,false,hero===g?'player':'melee',true);
+      if (!foe.health) result.reason='阵前斩将';
+    } else {
+      const amount=Math.ceil((hero.maxHP || 100)*.20);
+      if (hero===g) wound(foe,amount,false,0,true);
+      else A.damage(hero,amount,facing(foe.pos,hero.pos),0,false,'melee',true);
+    }
+    if (won && result.winner && hero.health) {
+      // A missed final strike still costs health. The five-pass score decides the duel.
+      A.damage(foe,foe.health,facing(point(hero),foe.pos),0,false,hero===g?'player':'melee',true);
+    }
+    burst(s.lane,16,'clash');
   }
   function moveRider(u,x,z,yaw,dt) {
     const q=point(u);
@@ -231,9 +220,9 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     const previous=u.mode || u.duelPose, priorSince=u===g?g.duelSince:u.since;
     moveRider(u,q.x,q.z,yaw,dt);
     if(s.stage!=='pass') return;
-    const move=i?s.theirs:s.mine;
-    if (validHit(move) && s.t>=cross-0.29 && s.t<cross+0.32) {
-      const mode=move.action==='strike'?'thrust':'guard';
+    const attacking=i ? !validHit(s.mine) : validHit(s.mine);
+    if (attacking && s.t>=cross-0.29 && s.t<cross+0.32) {
+      const mode='thrust';
       pose(u,mode,previous===mode ? priorSince : g.time-(s.t-cross+0.29));
     }
     if(u.speed>5 && g.time>=dustAt) burst(q,2,'dust');
@@ -256,12 +245,11 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     ride(s.pair[1],1,dt);
     if (g.time>=dustAt) dustAt=g.time+0.09;
     if (s.stage==='pass') {
-      if (s.t>=cross-0.26 && s.t-dt<cross-0.26 &&
-          [s.mine,s.theirs].some((v)=>validHit(v) && v.action==='strike')) audio.play('swing');
+      if (s.t>=cross-0.26 && s.t-dt<cross-0.26) audio.play('swing');
       if(s.t>=cross && !s.result) settle();
       if(s.t>=run) {
         s.t=0;
-        s.stage=s.round>=3 ? 'finish':'turn';
+        s.stage=s.round>=rounds ? 'finish':'turn';
       }
     } else if(s.t>=turnTime) {
       s.round++;
@@ -293,9 +281,9 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
   }
   function snapshot() {
     if (!s || !s.pair.every((u)=>u.health>0)) return null;
-    const {who, lane, stage, round, t, score, mine, theirs}=s;
+    const {who, lane, stage, round, t, score, mine}=s;
     return {who, camp:s.pair[1].camp, lane:{...lane}, stage,round,t,score:score.slice(),
-      mine:mine&&{...mine}, theirs:theirs&&{...theirs}};
+      mine:mine&&{...mine}};
   }
   function valid(d, save) {
     if (d==null) return true;
@@ -305,12 +293,12 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     return !!(lane && [lane.x,lane.z,lane.yaw,d.t].every(Number.isFinite) &&
       abs(lane.x)<bounds.x && lane.z>bounds.north && lane.z<bounds.south && abs(lane.yaw)<10 &&
       phaseNames.includes(d.stage) && d.t>=0 && d.t<=({form:22,pass:run,turn:turnTime,finish:1.2})[d.stage] &&
-      Number.isInteger(d.round) && d.round>=1 && d.round<=3 &&
-      Array.isArray(d.score) && d.score.length===2 && d.score.every((n)=>Number.isInteger(n)&&n>=0&&n<=3) &&
+      Number.isInteger(d.round) && d.round>=1 && d.round<=rounds &&
+      Array.isArray(d.score) && d.score.length===2 && d.score.every((n)=>Number.isInteger(n)&&n>=0&&n<=rounds) &&
       d.score[0]+d.score[1] <= d.round - Number(d.stage==='form'||(d.stage==='pass' && d.t<cross)) &&
       (d.stage!=='form' || (d.round===1 && d.mine===null)) &&
-      (d.stage!=='turn' || d.round<3) && (d.stage!=='finish' || d.round===3) &&
-      order(d.mine) && order(d.theirs) && ((d.stage==='form')===(d.theirs===null)) &&
+      (d.stage!=='turn' || d.round<rounds) && (d.stage!=='finish' || (d.round===rounds || (d.round===3 && d.theirs))) &&
+      order(d.mine) && (d.theirs===undefined || order(d.theirs)) &&
       save.army.enemies.some((u)=>u.camp===d.camp && u.kind==='boss' && u.health) &&
       (d.who==='player' ? save.player.ride && save.player.health && !save.player.transfer
         : save.army.allies.some((u)=>u.health && u.officer && u.commander===d.who)));
@@ -329,7 +317,8 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     if(routes.some((p)=>!p.length)) return;
     const settled=d.stage==='turn'||d.stage==='finish'||(d.stage==='pass'&&d.t>=cross);
     s={who:d.who,pair:[a,b],lane,routes,stage:d.stage,t:d.t,round:d.round,score:d.score.slice(),
-       mine:copy(d.mine),theirs:copy(d.theirs),result:settled?decide(d.mine,d.theirs):null};
+       mine:d.mine?.action==='strike'?copy(d.mine):null,result:settled?decide(d.mine):null};
+    if (s.stage==='finish' && s.round<rounds) { s.stage='turn'; s.t=0; }
     lock(s.pair);
   }
   return {start, end, input, step, enemy, choices, clearLane, snapshot, valid, restore,

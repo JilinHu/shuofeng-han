@@ -918,6 +918,7 @@ export function createRealm(g, say) {
     }
   }
   function updateTown(t, dt) {
+    if(g.parley?.active?.town===t)return;
     const site = t.site;
     const hero = !g.dead && inRange(g.p, site, 16);
     let han = 0,
@@ -1307,10 +1308,10 @@ export function createRealm(g, say) {
     last = g.time;
     for (const t of list) if (t.id !== cap) updateTown(t, dt);
     if (A.allies.some((u) => u.reserve && u.health)) redistribute();
-    for (const t of list) advanceSchool(t, dt);
+    for (const t of list) if(g.parley?.active?.town!==t) advanceSchool(t, dt);
     r.campaigns.step();
     if (due) tendWounds(pulse);
-    if (g.time >= nextCouncil) {
+    if (!g.parley?.active && g.time >= nextCouncil) {
       nextCouncil = g.time + 38;
       for (const t of list) if (t.id !== cap) staffWatch(t);
       hostileAI();

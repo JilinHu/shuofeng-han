@@ -2,7 +2,6 @@ import * as T from 'three';
 import {V,egg,box,rod,bake,clamp} from './land.js';
 import {hamlets,plans,inside} from './cities.js';
 import {camps} from './world.js';
-import {stream} from './terrain.js';
 
 
 export function createWildlife(scene) {
@@ -54,7 +53,7 @@ export function createWildlife(scene) {
   for(let i=0;i<156;i++){
     const x=((i*331)%872)-436,z=((i*139)%802)-606;
     if(plans.some(c=>inside(c,{x,z},14))||hamlets.some(([u,v])=>Math.hypot(u-x,v-z)<31))continue;
-    if(camps.some(c=>Math.hypot(c.x-x,c.z-z)<34)||stream.some(([u,v])=>Math.hypot(u-x,v-z)<17)||
+    if(camps.some(c=>Math.hypot(c.x-x,c.z-z)<34)||
       Math.hypot(x-207,z+367)<38)continue;
     herd(x,z,deer,3+i%3,9);
   }

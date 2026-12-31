@@ -23,7 +23,7 @@ import { populate } from './supplies.js';
 import { makeCamps, makePosts, wilds, groundCover } from './scenery.js';
 import { camps, landmarks } from './world.js';
 import {buildCities,plans,hamlets,inside} from './cities.js';
-import {extent,routes,rivers,coast} from './geography.js';
+import {extent,routes,coast} from './geography.js';
 import {buildProvinces} from './provinces.js';
 export const bounds = extent;
 const center = (bounds.north + bounds.south) / 2,
@@ -71,7 +71,6 @@ export const trunkRoads = [
   path([oasis, campAt(5)]),
   path([first, [-24,-55], [-30,-83], [-29,-109], [-16, -135], bend, campAt(3)]),
   path([postAt('jiuquan'), [-173, -194], [-124, -206], [-80, -179], bend]),
-  // The eastern branch crosses the river at a broad ford.
   path([fork, [34, -57], [73, -88], eastern, campAt(2)]),
   // Traffic between the frontier towns can bypass the imperial north gate.
   path([first, [21,-54], [34,-57]]),
@@ -94,36 +93,22 @@ export const roads = [...trunkRoads,
   path([hamlets[9],[155,-454],[192,-394],[157,-353]]),
   path([postAt('longxi'),hamlets[14],[-100,-86]]),
 ];
-export const stream = path([
-  [160, -261],
-  [153, -239],
-  [144, -222],
-  [147, -199],
-  [138, -181],
-  [144, -157],
-  [137, -137],
-  [138, -120],
-  [151, -92],
-]);
 const stride = size / 2,
   grid = new Uint8Array(stride * stride);
 function tile(x, z) {
   return Math.floor((z - center + size / 2) * 0.5) * stride + Math.floor((x + size / 2) * 0.5);
 }
-for (const route of [...roads, stream])
+for (const route of roads)
   for (const [x, z] of route) {
     const id = tile(x, z);
     for (let u = -4; u <= 4; u++)
       for (let v = -4; v <= 4; v++) {
         const d = u * u + v * v;
-        if (d <= 16) grid[id + u * stride + v] |= (d <= 4 ? 2 : 1) | (route === stream ? 0 : 4);
+        if (d <= 16) grid[id + u * stride + v] |= (d <= 4 ? 2 : 1);
       }
   }
 function pathMask(x, z) {
   return grid[tile(x, z)] & 2 ? 2 : grid[tile(x, z)] ? 1 : 0;
-}
-function onRoad(x, z) {
-  return (grid[tile(x, z)] & 4) !== 0;
 }
 function surface(root, obstacles, casts) {
   const tex = canvas(
@@ -163,7 +148,12 @@ function surface(root, obstacles, casts) {
           z = center + (rn() - 0.5) * size;
         blot(x, z, 2 + rn() * 15, 1 + rn() * 9, ['#a78c4768', '#f9d79b6d', '#ce9c6174', '#825d3c55'][i % 4]);
       }
-      for (const [x, z] of stream) blot(x, z, 7 + rn() * 18, 6 + rn() * 10, '#79844365');
+      // Green belt outside Chang'an. Roads and the city surface are painted over it.
+      blot(0, 12, 118, 98, '#849045ee');
+      for (let i=0;i<36;i++) {
+        const a = tau*i/36;
+        blot(78*cos(a), 12+59*sin(a), 21+11*sin(5*a), 21+9*cos(7*a), '#728246ac');
+      }
       blot(207, -367, 52, 58, '#889843e4');
       for (const c of landmarks) blot(c.x, c.z, 29, 22, '#e8c98dbf');
       for (const c of camps) blot(c.x, c.z, 23, 27, '#e5ba8488');
@@ -194,7 +184,6 @@ function surface(root, obstacles, casts) {
         ctx.strokeStyle = c;
         ctx.stroke();
       }
-      for(const river of rivers){trace(river,6,'#69875d');trace(river,3.6,'#59858a')}
       ctx.beginPath();for(const [x,z] of coast)ctx.lineTo(x,z);ctx.closePath();ctx.fillStyle='#427880';ctx.fill();
       trace(coast,4,'#c9bd8a');trace(coast,1,'#b1dbcf');
       for (const path of roads) {
@@ -205,30 +194,6 @@ function surface(root, obstacles, casts) {
           trace(path, 0.51, '#ac734525', 1.32 * s);
         }
       }
-      for (let j = 0; j < 8; j++) trace(stream, 9 - j * 0.61, '#d1c28b64');
-      trace(stream, 5.52, '#8b9868');
-      trace(stream, 5.07, '#83ac88');
-      trace(stream, 4.6, '#669a8c');
-      trace(stream, 3.62, '#568689');
-      trace(stream, 2.61, '#487681');
-      for (let i = 0; i < 560; i++) {
-        let [x, z] = stream[Math.floor(rn() * stream.length)];
-        ctx.fillStyle = i % 2 ? '#f9edbd78' : '#394e4557';
-        ctx.fillRect(x + (rn() - 0.5) * 4, z + rn() * 1.7, 0.12 + rn() * 0.68, 0.03 + rn() * 0.07);
-      }
-      // The ford is shallow enough to see the old wheel marks underneath.
-      blot(144, -151, 7, 8, '#d3b776c5');
-      for (const s of [-1, 1])
-        trace(
-          [
-            [139, -145],
-            [145, -151],
-            [150, -155],
-          ],
-          0.24,
-          '#a0794b99',
-          s,
-        );
       for (const [d, col] of [
         [3, '#c4b47790'],
         [1, '#a2a25d'],
@@ -413,7 +378,7 @@ export function landscape(scene) {
 
   makeCamps(root, things, fires, block, casts);
   makePosts(root, block, casts);
-  wilds(root, block, casts, stream, pathMask, onRoad);
+  wilds(root, block, casts, pathMask);
   const updateCities = buildCities(root,block,finishes,casts);
   const provinces=buildProvinces(root,block,pathMask);
   surface(root, obstacles, casts);

@@ -1,8 +1,8 @@
 import { camps, capital, landmarks, siteName, kindName } from './world.js';
-import { bounds, roads, stream } from './terrain.js';
+import { bounds, roads } from './terrain.js';
 import { plans, hamlets } from './cities.js';
 
-import {coast, rivers, heart, margins, territories} from './geography.js';
+import {coast, heart, margins, territories} from './geography.js';
 const TAU = Math.PI * 2;
 const parchment = '#eed6a1',
   ink = '#462b17',
@@ -241,14 +241,6 @@ function paper(level) {
       );
     }
   }
-  for (const [width, col] of [
-    [27, '#748d6145'],
-    [16, '#7792674a'],
-    [6, '#709280a3'],
-    [4.8, '#578e8a'],
-    [1.1, '#b5cdb0'],
-  ])
-    path(c, stream, col, width);
   {
     c.save();
     c.translate(207, -367);
@@ -302,7 +294,6 @@ function paper(level) {
     if (thing.kind === 'well' || thing.kind === 'drum' || thing.kind === 'rack')
       disk(c, thing.x, thing.z, 0.87, { well: '#316983', drum: '#b63319', rack: '#714423' }[thing.kind]);
   }
-  for(const r of rivers){path(c,r,'#beceb4',6);path(c,r,'#487f86',3.6);}
   for (const side of [-1,1]) {
     for (let i=0;i<90;i++) fog(c,side*(bounds.x+random()*800),rz(),24+random()*96,i%3?'#fbe3ad9e':'#ac693d44');
     for (let i=0;i<9;i++) {

@@ -28,6 +28,7 @@ export function createTowers(g, arrows, audio, blockedPath) {
     }
   }
   function valid(p, u) {
+    if (g.parley?.active && (u===g || g.parley.held(u))) return false;
     if (!u?.health || u.dueling || (u === g && (g.dead || g.duel?.state || g.transfer))) return false;
     if (Boolean(u.enemy) !== p.owned) return false;
     const { x, z } = location(u);

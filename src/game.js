@@ -415,6 +415,11 @@ function key(code, ally = null) {
     return;
   }
   if (!paused && duelView.key(code)) return;
+  if (!paused && (code==='Digit5'||code==='Numpad5')) {
+    g.parley.request();
+    return;
+  }
+  if (!paused && g.parley.active && code!=='KeyV') return;
   if (!paused && code === 'KeyY') {
     cycleYear();
     return;

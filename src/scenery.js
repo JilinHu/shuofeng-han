@@ -540,7 +540,7 @@ function shelf(group, x, z, r, color) {
   return height * 0.79 * r;
 }
 import {plans,inside,hamlets} from './cities.js';
-export function wilds(root, block, casts, stream, mask, onRoad) {
+export function wilds(root, block, casts, mask) {
   let edges;
   for (let side = 0; side < 4; side++) {
     for (let j = 0; j < 235; j++) {
@@ -629,53 +629,6 @@ export function wilds(root, block, casts, stream, mask, onRoad) {
   }
   bake(rocks, false, false);
   casts.push(rocks);
-  const river = group(root);
-  for (let i = 0; i < stream.length; i++) {
-    const [x, z] = stream[i];
-    for (let s of [-1, 1]) {
-      const tx = x + s * (3 + rn() * 1.4);
-      if (onRoad(tx, z)) continue;
-      cluster(river, tx, z, 0.18 + rn() * 0.39, 0x787268);
-      for (let j = 0; j < 3; j++) {
-        const h = 0.45 + rn() * 0.88;
-        const m = cyl(
-          river,
-          j % 2 ? 0x827938 : 0x758139,
-          0.018,
-          h,
-          tx + rn() - 0.5,
-          h * 0.43,
-          z + rn() - 0.5,
-          0.069,
-          3,
-        );
-        m.rotation.z = 0.35 * rn();
-      }
-    }
-    if (i % 3 !== 2) continue;
-    const scale = rn() * 0.58 + 0.65;
-    const tx = x + 7 + rn() * 6;
-    if (onRoad(tx, z)) continue;
-    const tree = group(river, tx, 0, z, rn() * tau);
-    tree.scale.setScalar(scale);
-    cyl(tree, 0x725536, 0.09, 3.2, 0, 1.5, 0, 0.26, 7);
-    for (let j = 0; j < 5; j++) {
-      const a = j * 2.32;
-      const crown = shape(
-        tree,
-        rock,
-        [0x9f9736, 0xb6a549, 0x767c31, 0x90832d, 0x718135][i % 5],
-        sin(a) * 0.55,
-        2.66 + j * 0.68,
-        cos(a) * 0.45,
-        a,
-      );
-      crown.scale.set(1.15 - j * 0.09, 1.55, 1.02 - j * 0.07);
-    }
-    block(tx, z, 0.43 * scale, 0.43 * scale, 2.93 * scale);
-  }
-  bake(river, false, false);
-  casts.push(river);
   const shore = group(root);
   for (let i = 0; i < 144; i++) {
     const a = (tau * i) / 144;
@@ -741,12 +694,15 @@ export function groundCover(root, mask) {
             min(255, tint * light * (k > 1 ? 192 : 76)),
           );
       }
-      for (let i = 0; i < 520; i++) {
+      const outskirts = abs(x0) < 165 && abs(z0-10) < 165;
+      for (let i = 0; i < (outskirts ? 2050 : 520); i++) {
         let x = x0 + (rn() - 0.5) * span,
           z = z0 + (rn() - 0.5) * span;
         const meadow = ((x - 207) / 47) ** 2 + ((z + 367) / 52) ** 2 < 1;
         if (meadow && ((x - 207) / 16) ** 2 + ((z + 367) / 24) ** 2 < 1) continue;
-        const nearRiver = meadow || (x > 99 && x < 173 && z < -103 && z > -261);
+        const fringe = (x/112)**2 + ((z-10)/94)**2;
+        const green = meadow || fringe < 1;
+        if (i >= 520 && (fringe >= 1 || rn() < 0.32*fringe + .19*sin(x*.24+z*.16))) continue;
         if (
           (abs(x) < 20 && z > -11 && z < 24) ||
           mask(x, z) === 2 ||
@@ -754,10 +710,10 @@ export function groundCover(root, mask) {
           landmarks.some((c) => abs(c.x - x) < 16 && abs(c.z - z) < 14)
         )
           continue;
-        if (!nearRiver && rn() < 0.47 - 0.22 * sin(0.28 * x + 0.23 * z)) continue;
-        const h = 0.086 + rn() ** 2 * (nearRiver ? 0.55 : 0.39);
-        for (let j = 0; j < (nearRiver ? 8 : 7); j++)
-          blade(x, z, h, 0.012, meadow && j === 0 ? 1.28 : nearRiver ? 0.68 : 1);
+        if (!green && rn() < 0.47 - 0.22 * sin(0.28 * x + 0.23 * z)) continue;
+        const h = 0.086 + rn() ** 2 * (green ? 0.55 : 0.39);
+        for (let j = 0; j < (green ? 8 : 7); j++)
+          blade(x, z, h, 0.012, meadow && j === 0 ? 1.28 : green ? 0.68 : 1);
       }
       for (let i = 0; i < 112; i++) {
         const x = x0 + (rn() - 0.5) * span,

@@ -19,6 +19,7 @@ export function createSaveData(g) {
       realm: g.realm.snapshot(),
       court: g.court.snapshot(),
       waypoint: savedWaypoint(g.waypoint),
+      parley: g.parley?.snapshot(),
       duel: g.duel?.snapshot() ?? null,
       duelRest: g.duel?.cooldown ?? 0,
     };
@@ -48,6 +49,8 @@ export function createSaveData(g) {
       g.history.validateSave(d.history) &&
       g.army.validateSave(d.army) &&
       g.realm.validateSave(d.realm, d.army) &&
+      (!g.parley || g.parley.valid(d.parley)) &&
+      !(d.duel && d.parley?.active != null) &&
       (d.duel == null || !!g.duel?.valid(d.duel, d)) &&
       (d.duelRest === undefined || (Number.isFinite(d.duelRest) && d.duelRest >= 0 && d.duelRest <= 10.0001)) &&
       (w?.officer === undefined ||
@@ -87,6 +90,7 @@ export function createSaveData(g) {
     g.history.field.reset();
     g.court.restore(d.court);
     g.duel?.restore(d.duel, d.duelRest);
+    g.parley?.restore(d.parley);
     const w = d.waypoint;
     g.waypoint = null;
     if(w?.column)g.realm.campaigns.track(w.column);

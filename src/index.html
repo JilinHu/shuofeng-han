@@ -223,8 +223,11 @@ footer button:hover{background:#765c3e}
 #district{font-size:14px;touch-action:pan-y}
 #liveClock{font-size:12px;color:#afe0c1;white-space:nowrap}
 #liveClock.danger{color:#ff997c;font-weight:bold}
-#challenge{pointer-events:auto;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:6px 17px;background:linear-gradient(100deg,#6e1c13,#9d3b1f);color:#ffefba;font-weight:bold;white-space:nowrap;border:1px solid #edca82;box-shadow:0 2px 5px #1e100659}
-#challenge:hover{filter:brightness(1.18)}
+#fieldCommands{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:6px}
+#challenge,#parley{pointer-events:auto;padding:6px 17px;background:linear-gradient(100deg,#6e1c13,#9d3b1f);color:#ffefba;font-weight:bold;white-space:nowrap;border:1px solid #edca82;box-shadow:0 2px 5px #1e100659}
+#parley{background:linear-gradient(#23574d,#123c34)}
+#parley:disabled{opacity:1;cursor:default}
+#challenge:hover,#parley:hover{filter:brightness(1.18)}
 #hud.dueling>:not(#duelView):not(#unitPlates){display:none!important}
 #duelView{position:absolute;inset:0;z-index:3;color:#fff4d4;pointer-events:none}
 #duelView button{pointer-events:auto;cursor:pointer}
@@ -256,7 +259,7 @@ footer button:hover{background:#765c3e}
 #duelTrack em{position:absolute;top:50%;width:14px;height:14px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #442316;background:#fff4c8;box-shadow:0 0 0 1px #f1ca75,0 0 9px #ffefac;z-index:1}
 #duelChoices{display:flex;justify-content:center;gap:12px}
 #duelChoices button{flex:1;padding-block:8px}
-#duelChoices button:last-child{background:linear-gradient(#235b77,#12394b)}
+#duelChoices button:enabled{max-width:235px}
 #duelChoices button:disabled:not(.chosen){filter:saturate(.45);opacity:.67}
 #duelChoices button.chosen{box-shadow:0 0 0 2px #ffe3a0}
 #duelChoices small{font:12px "Microsoft YaHei",sans-serif}

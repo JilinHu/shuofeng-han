@@ -16,18 +16,17 @@ async function main(){
     const ready=()=>p.waitForFunction(()=>document.getElementById('sleep').hidden);
     await p.goto(pathToFileURL(resolve('test.html')).href);
     await ready();
-    const run=async (round,t,action='strike',offset=-0.17)=>p.evaluate(({round,t,action,offset})=>{
+    const run=async (round,t)=>p.evaluate(({round,t})=>{
       const {g}=game, ds=()=>g.duel.state;
       let count=0;
       while(ds() && (ds().stage!=='pass' || ds().round!==round || ds().t<t)){
         if (++count>1800) throw Error('timeout in '+ds().stage);
         window.stepWorld(1/60,{});
-        if(ds()?.round===round && ds().stage==='pass' && ds().t<1) ds().theirs={action,offset};
       }
       if(!ds()) throw Error('duel did not start');
       for(let k=0;k<7;k++) game.advance(0.04);
       return [ds().mine,ds().result,ds().score,ds().lane,ds().t];
-    },{round,t,action,offset});
+    },{round,t});
     await p.evaluate(()=>{
       const {g}=game,r=g.realm;
       g.history.setRate(0);
@@ -59,7 +58,7 @@ async function main(){
     await press('j');
     const hit=await run(1,1.93);
     console.log('First pass',hit);
-    assert.equal(hit[1].factor,2);
+    assert.equal(await p.locator('[data-move=guard]').count(),0);
     assert.equal(hit[1].winner,0);
     await snap('duel');
     await press('m');
@@ -68,22 +67,28 @@ async function main(){
     await press('m');
     await run(2,1.36);
     await p.mouse.click(490,350,{button:'right'});
-    const block=await run(2,1.93);
-    assert.equal(block[1].factor,0.5);
-    assert.equal(block[1].winner,0);
-    await snap('duel-block');
-    await run(3,1.35,'strike',0.01);
+    await press('k');
+    const miss=await run(2,1.93);
+    assert.equal(miss[0],null);
+    assert.equal(miss[1].winner,1);
+    await run(3,1.35);
     await p.locator('[data-move="strike"]').click();
-    const tie=await run(3,2.02);
-    assert.equal(tie[1].factor,0);
-    assert.deepEqual(tie[2],[2,0]);
+    assert.deepEqual((await run(3,2.02))[2],[2,1]);
+    await run(4,2.02);
+    await run(5,1.35);
+    await p.mouse.click(490,350);
+    assert.deepEqual(await p.evaluate(()=>{
+      const s=game.g.duel.state;
+      for(let j=0;j<50&&!s.result;j++)stepWorld(1/60,{});
+      return [s.score,s.pair[1].health];
+    }),[[3,2],0]);
     await p.evaluate(()=>{
       for(let j=0;j<250;j++) stepWorld(1/60,{});
       if(game.g.duel.state)throw Error('stuck in duel');
       game.advance(.04);
     });
     await p.locator('#match').waitFor({state:'hidden'});
-    console.log('OK real roster, keyboard, right click, touch button, attack, guard and tie');
+    console.log('OK real roster, five passes, J, touch, left click, ignored guard and execution');
     const prod=await b.newPage({offline:true,viewport:{width:1280,height:780}});
     prod.setDefaultTimeout(35000);
     prod.on('pageerror',e=>errors.push(e.message));
