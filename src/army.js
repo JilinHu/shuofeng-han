@@ -5,7 +5,7 @@ import { findPost, watchPosts, watchRoute } from './stations.js';
 import { createColumn } from './follow.js';
 import { detour } from './detour.js';
 import { bounds } from './terrain.js';
-import {capitalLimit, townLimit, periods as trainingTimes} from './muster.js';
+import {capitalLimit, townLimit, rationPeriod, periods as trainingTimes} from './muster.js';
 export {trainingTimes};
 export const enemyCapacity=30*camps.length;
 // Keep the original save IDs for regulars and loans. Extra graduates use enlist().
@@ -133,7 +133,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     },
     feed(soldiers) {
       for (const a of soldiers) {
-        a.rationUntil = g.time + 120;
+        a.rationUntil = g.time + rationPeriod;
         rescaleHealth(a,unitHP(a,provisions));
       }
     },
@@ -548,7 +548,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       say('御林军奉诏独立行动');
       return;
     }
-    const fee = a.following ? 0 : g.realm.wage(a);
+    const fee = a.following ? 0 : g.realm.followFee(a);
     if (!a.following) {
       const error=g.realm.mobilize([a]);
       if (error) return say(error);

@@ -72,7 +72,7 @@ export const officers = [
 ];
 export const prices = { spear: 90, bow: 110, shield: 130, horse: 220 };
 export const medicine = { cost: 40, extra: 2, duration: 60 };
-import { periods as duration, cycleSeconds, specialty, nextKind, regular, rosterFor, payroll, wage } from './muster.js';
+import { periods as duration, cycleSeconds, grainPrice, rationPeriod, specialty, nextKind, regular, rosterFor, payroll, followFee } from './muster.js';
 export { duration };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const inRange = (a, b, d) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= d * d;
@@ -256,12 +256,13 @@ export function createRealm(g, say) {
     list,
     coins: 180,
     payAt: g.time + cycleSeconds,
-    wages, wage, mobilize, followCost, returnHome,
+    wages, followFee, mobilize, followCost, returnHome,
     strength,
     establishPosts,
     school,
     advanceSchool,
     food: 1,
+    rationLeft: rationPeriod,
     news: [],
     hired: new Map(),
     imperialLead: null,
@@ -315,6 +316,7 @@ export function createRealm(g, say) {
     nextAssault = 98,
     nextPing = 0,
     cycle = 0;
+  let lastRationCheck=g.time;
   function snapshot() {
     const ex = r.expedition;
     const index = (u) => A.allies.indexOf(u);
@@ -324,6 +326,7 @@ export function createRealm(g, say) {
       payAt: r.payAt,
       payCycle: cycleSeconds,
       food: r.food,
+      rationLeft: r.rationLeft,
       towns: ledger.map(townState),
       news: r.news.map(reportState),
       hired: Array.from(r.hired.values(), index),
@@ -352,6 +355,7 @@ export function createRealm(g, say) {
       (data.payCycle !== undefined && (!count(data.payCycle) || !data.payCycle)) ||
       !count(data.food) ||
       data.food > 12 ||
+      (data.rationLeft !== undefined && (!clock(data.rationLeft) || data.rationLeft > rationPeriod)) ||
       !count(data.cycle) ||
       ![data.last, data.nextCouncil, data.nextAssault, data.nextPing].every(clock) ||
       !Array.isArray(data.towns) ||
@@ -409,6 +413,8 @@ export function createRealm(g, say) {
     r.payAt = data.payCycle === cycleSeconds && data.payAt != null
       ? data.payAt : g.time + Math.max(0, cycleSeconds - elapsed);
     r.food = data.food;
+    lastRationCheck=g.time;
+    r.rationLeft=data.rationLeft ?? Math.min(rationPeriod,A.rationSeconds || rationPeriod);
     list.length=0;
     for(const [i,t] of ledger.entries()){
       Object.assign(t,townState(data.towns[i]||defaults[i]));
@@ -663,16 +669,18 @@ export function createRealm(g, say) {
   function hostileAI() {
     // The northern camps send actual reserves to a staging ground. A second order
     // commits troops from that ground against a captured site or the capital.
-    const sources = list.filter((t) => !t.owned && !t.underAttack && readyTroops(t).length >= 4);
+    // Routine orders must not drain the headquarters. No replacements are created.
+    const spare = t => Math.max(0,readyTroops(t).length-(t.id===6 ? 15 : 2));
+    const sources = list.filter(t => !t.owned && !t.underAttack && spare(t)>=2);
     if (!sources.length) return;
-    const strong = sources.filter((t) => readyTroops(t).length >= 5);
+    const strong = sources.filter(t=>spare(t)>=3);
     const exposed = list.filter((t) => t.owned && t.id !== cap && (!t.site.han || t.id===12 || t.id===13) &&
       g.time > t.lock && !incoming(t, true).length);
     if (exposed.length && g.time >= nextAssault) {
       const dst = exposed.sort((a, b) => Number(!!a.site.han)-Number(!!b.site.han) || garrison(a).length - garrison(b).length)[0];
       const src = sources.sort((a, b) => dist(dst.site, a.site) - dist(dst.site, b.site))[0];
       const reserve = readyTroops(src);
-      const group = reserve.slice(0, Math.min(10, reserve.length - 2));
+      const group = reserve.slice(0, Math.min(10, spare(src)));
       move(group, src, dst, '反攻');
       nextAssault = g.time + 91;
       report('敌报 · ' + label(src) + '出动 ' + group.length + ' 人反攻' + label(dst));
@@ -824,7 +832,7 @@ export function createRealm(g, say) {
     return A.enlist(kind, V(), { base: t.id, ...extra });
   }
   function mobilize(team,quotedCost) {
-    const cost=team.reduce((sum,u)=>sum+wage(u),0);
+    const cost=team.reduce((sum,u)=>sum+followFee(u),0);
     if (cost>quotedCost) return '随行人数增加，请核对新费用';
     if (!pay(cost)) return '随行费不足 · 需 '+cost+' 钱';
     for (const u of team) delete u.returningPay;
@@ -844,7 +852,7 @@ export function createRealm(g, say) {
     return garrison(t).filter(u=>isFree(u,local));
   }
   function followCost(t) {
-    return musterTeam(t).reduce((sum,u)=>sum+wage(u),0);
+    return musterTeam(t).reduce((sum,u)=>sum+followFee(u),0);
   }
   function issue(t,quotedCost) {
     if (!t?.owned || towns[t.id] !== t) return '只能召集汉军城池的驻军';
@@ -1005,7 +1013,7 @@ export function createRealm(g, say) {
   function buy(count = 1, office) {
     if (!ready('merchant', office)) return '请到市贾跟前购买';
     if (![1, 3].includes(count) || r.food + count > 12) return '粮袋最多装十二份';
-    if (!pay(24 * count)) return '钱不足';
+    if (!pay(grainPrice * count)) return '钱不足';
     r.food += count;
     return '';
   }
@@ -1094,6 +1102,24 @@ export function createRealm(g, say) {
       }
     }
   }
+  function supplyColumn() {
+    const dt=Math.max(0,g.time-lastRationCheck);
+    lastRationCheck=g.time;
+    if (!r.food || !A.followers) return;
+    r.rationLeft=Math.max(0,r.rationLeft-dt);
+    if (r.rationLeft>1e-8 || A.rationSeconds) return;
+    const team=A.allies.filter(u=>u.health && u.following && !u.dueling);
+    if (!team.length) return;
+    distribute(team,true);
+  }
+  function distribute(soldiers,automatic) {
+    r.food--;
+    r.rationLeft=rationPeriod;
+    lastRationCheck=g.time;
+    A.feed(soldiers);
+    say((automatic?'随军自动分粮':'分粮给 '+soldiers.length+' 人')+
+      ' · 生命上限与攻击力 +10% · 余粮 '+r.food+' 份',3);
+  }
   function eat() {
     if (g.dead || g.transfer) return '此时不能补给';
     if (!r.food) return '军粮已尽，请向市贾补给';
@@ -1101,9 +1127,7 @@ export function createRealm(g, say) {
     const soldiers = A.allies.filter(u=>u.health && !u.reserve && !u.dueling &&
       (u.following || inRange(u.pos,g.p,26)));
     if (!soldiers.length) return '无随军或附近友军，无需分粮';
-    A.feed(soldiers);
-    r.food--;
-    say('分粮给 ' + soldiers.length + ' 人 · 生命上限与攻击力提高 10%，持续 120 秒', 3);
+    distribute(soldiers,false);
     return '';
   }
   function recruit(kind, office) {
@@ -1248,7 +1272,7 @@ export function createRealm(g, say) {
       if (u.following) return name + '已在随行';
       const error=mobilize([u]);
       if(error)return error;
-      message = '已召' + name + '归队随行 · 随行费 '+wage(u)+' 钱';
+      message = '已召' + name + '归队随行 · 随行费 '+followFee(u)+' 钱';
     } else {
       const { x, z } = order;
       if (
@@ -1366,6 +1390,7 @@ export function createRealm(g, say) {
     // Settle arrivals before a payday, including the exact frame of entry.
     for (const u of A.allies) if (u.returningPay && !u.march && !u.following &&
         (!u.health || inTown(towns[base(u)],u) || inRange(u.pos,u.home,2))) delete u.returningPay;
+    supplyColumn();
     settlePay();
     if (g.time < nextPing) return;
     nextPing = g.time + 0.15;

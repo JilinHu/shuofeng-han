@@ -1,5 +1,5 @@
 import { prices, medicine } from './realm.js';
-import { cycleSeconds } from './muster.js';
+import { cycleSeconds, grainPrice, rationPeriod } from './muster.js';
 import { kindName } from './world.js';
 export function createDistrict(g, openPage, resume) {
   const r = g.realm,
@@ -159,7 +159,7 @@ export function createDistrict(g, openPage, resume) {
         .join('')}</div></div>
       <div class="parchment">${estate(t)}</div>
       </div>
-      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。每 ${cycleSeconds / 60} 分钟发饷，按全队随行费加两成，四舍五入到整钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
+      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。每 ${cycleSeconds / 60} 分钟发饷，步卒 5 钱、骑兵 10 钱、武将 3 钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
   }
   // Local characters and their stories are fictional.
   const inhabitants = {
@@ -258,8 +258,8 @@ export function createDistrict(g, openPage, resume) {
         market
           ? `
       <div class="division seat"><h2>军粮</h2><span>行囊 ${r.food} / 12 份</span></div>
-      <p>按 Z 分粮，随军与身边 26 米内的友军生命上限、攻击力提高 10%，持续 120 秒。效果期间不重复耗粮。</p>
-      <div class="grain">${[1, 3].map((q) => button('buy-' + q, `${q === 1 ? '一' : '三'}份军粮 <small>${24 * q} 钱</small>`, r.food + q > 12 || r.coins < 24 * q)).join('')}</div>
+      <p>带兵时每 ${rationPeriod} 秒自动消耗一份，独行暂停。按 Z 可提前分粮，附近 26 米内的友军也能受益。生命上限和攻击力提高 10%，持续 ${rationPeriod} 秒，不能叠加。</p>
+      <div class="grain">${[1, 3].map((q) => button('buy-' + q, `${q === 1 ? '一' : '三'}份军粮 <small>${grainPrice * q} 钱</small>`, r.food + q > 12 || r.coins < grainPrice * q)).join('')}</div>
       <div class="division"><b>战场赏钱</b></div>
       <p>亲自击败步卒得 20 钱，骑兵 30 钱，守将 95 钱。部下破敌得一半赏钱，零头舍去。</p>`
           : `
@@ -275,7 +275,7 @@ export function createDistrict(g, openPage, resume) {
         )
         .join('')}
       <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
-      <p class="note">驻守免饷。按 E 随行，每 5 分钟按全队随行费加两成发饷。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
+      <p class="note">驻守免饷。按 E 随行，每 5 分钟发饷，步卒 5 钱、骑兵 10 钱、武将 3 钱。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
   let lastMarkup = '';
@@ -440,7 +440,7 @@ export function createDistrict(g, openPage, resume) {
         return;
       }
       case 'buy':
-        reply = r.buy(+arg, office) || '购得军粮 ' + arg + ' 份，按 Z 分发';
+        reply = r.buy(+arg, office) || '购得军粮 ' + arg + ' 份，带兵时自动分发';
         break;
       case 'recruit':
         reply =

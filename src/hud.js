@@ -117,6 +117,7 @@ export function createHud(g, level, town) {
       text('food', '粮 ' + realm.food);
       const edicts = [];
       if (army.rationSeconds) edicts.push('军粮 +10% ' + army.rationSeconds + '秒');
+      else if (army.followers && realm.food) edicts.push('分粮倒计时 ' + Math.ceil(realm.rationLeft) + '秒');
       if (c.pending) edicts.push('驿奏 ' + c.eta() + '秒');
       if (realm.expedition?.returning) edicts.push('御驾回銮 · 长安');
       else if (c.remaining('imperial')) edicts.push('亲征 ' + c.remaining('imperial') + '秒');
@@ -297,7 +298,7 @@ export function createHud(g, level, town) {
                       : '') +
               kindName[a.unit.kind] +
               ' · ' +
-              (a.unit.courtGeneral?'长安待聘':a.unit.watch ? '巡防中' : a.unit.elite ? '护驾中' : a.unit.following ? '回防' : g.realm.wage(a.unit) ? '随行 '+g.realm.wage(a.unit)+' 钱' : '随行')
+              (a.unit.courtGeneral?'长安待聘':a.unit.watch ? '巡防中' : a.unit.elite ? '护驾中' : a.unit.following ? '回防' : g.realm.followFee(a.unit) ? '随行 '+g.realm.followFee(a.unit)+' 钱' : '随行')
           : a?.kind === 'rack' ? actions.rack
             : a?.kind === 'horse'
               ? '上马'

@@ -90,7 +90,7 @@ async function main() {
         ];
       });
       console.log('Campaign before reload', out);
-      assert.deepEqual(out.slice(0, 7), [true, 1, 393, 4, 4, 12, true]);
+      assert.deepEqual(out.slice(0, 7), [true, 1, 321, 4, 4, 12, true]);
       // No manual save. Reload during a mounted transition.
       await key('e');
       await p.waitForFunction(() => !!game.g.transfer);
@@ -120,12 +120,12 @@ async function main() {
       });
       console.log('After reload', after);
       // Shangjun only trains spearmen. Seven owned towns now keep three active NPCs each.
-      assert.deepEqual(after, [138, 0, true, 'spear', 1, 393, 4, true, 12, true, 21, 4, 14, 40, true]);
+      assert.deepEqual(after, [138, 0, true, 'spear', 1, 321, 4, true, 12, true, 21, 4, 14, 40, true]);
       await p.evaluate(() => {
         game.g.realm.coins += 17;
       });
       await p.waitForFunction(
-        () => JSON.parse(localStorage.getItem('shuofeng.han.auto'))?.realm.coins === 410,
+        () => JSON.parse(localStorage.getItem('shuofeng.han.auto'))?.realm.coins === 338,
         null,
         { timeout: 16000 },
       );
@@ -172,7 +172,7 @@ async function main() {
       .setInputFiles({ name: 'test.json', mimeType: 'application/json', buffer: backup });
     await click('confirm');
     await p.locator('#menu').waitFor({ state: 'hidden' });
-    assert.equal((await storage()).realm.coins, release ? 180 : 410);
+    assert.equal((await storage()).realm.coins, release ? 180 : 338);
     if (!release)
       await p.evaluate(() => {
         game.g.realm.coins = 638;

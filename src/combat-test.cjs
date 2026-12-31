@@ -117,6 +117,45 @@ async function main() {
     assert.equal(army.followers,1);
   });
 
+  check('Supply clock pauses alone, survives saves and never stacks eight bags', (g,a)=>{
+    const r=g.realm, codec=createSaveData(g), rider=()=>a.allies.find(u=>u.kind==='horse'&&!u.officer);
+    const tick=seconds=>{g.time+=seconds;a.step(dt);r.step();};
+    r.food=8;
+    tick(150);
+    assert.equal(r.food,8);
+    a.toggle(rider());
+    tick(60);
+    assert.equal(r.rationLeft,60);
+    assert.equal(a.weapon(rider()),1);
+    assert.equal(rider().maxHP,165);
+    codec.apply(codec.snapshot());
+    tick(60);
+    assert.equal(r.food,7);
+    assert.equal(a.weapon(rider()),1.1);
+    assert.equal(rider().maxHP,182);
+    assert(r.eat());
+    codec.apply(codec.snapshot());
+    tick(120);
+    assert.equal(r.food,6);
+    assert.equal(rider().maxHP,182);
+    assert.equal(a.weapon(rider()),1.1);
+    a.orderTroops(3);
+    tick(180);
+    assert.equal(r.food,6);
+    assert.equal(a.weapon(rider()),1);
+    a.toggle(rider());
+    tick(30);
+    assert.equal(r.eat(),'');
+    tick(90);
+    assert.equal(r.food,5);
+    tick(30);
+    assert.equal(r.food,4);
+    const legacy=codec.snapshot();
+    delete legacy.realm.rationLeft;
+    codec.apply(legacy);
+    assert.equal(r.rationLeft,120);
+  });
+
   check('Rations boost distant followers, survive reload and expire without healing', (g,a,step)=>{
     const codec=createSaveData(g), rider=a.allies[0], hp=rider.maxHP;
     g.p.set(350,0,280);

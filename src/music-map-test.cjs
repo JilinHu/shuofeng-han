@@ -64,7 +64,7 @@ const path = require('node:path');
     await action('site-' + town.id);
     await action('merchant');
     await action('buy-1');
-    assert.deepEqual(await p.evaluate(() => [game.g.realm.food, game.g.realm.coins,game.g.waypoint.name]), [2,976,'旧路标']);
+    assert.deepEqual(await p.evaluate(() => [game.g.realm.food, game.g.realm.coins,game.g.waypoint.name]), [2,952,'旧路标']);
     await action('other');
     await action('recruit-' + town.kind);
     assert.equal(await p.evaluate(id => game.g.realm.soldiers(game.g.realm.towns[id]).length, town.id), town.count+1);

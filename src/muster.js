@@ -2,6 +2,8 @@
 // Reinforcements reserve space at the destination until they arrive or turn back.
 export const kinds = ['spear', 'bow', 'shield', 'horse'];
 export const periods = { spear: 60, bow: 90, shield: 120, horse: 240 };
+export const grainPrice = 48;
+export const rationPeriod = 120;
 export const cycleSeconds = 5 * 60;
 export const capitalLimit = 60;
 export const townLimit = 20;
@@ -48,15 +50,14 @@ export function nextKind(s, kind, advance = false) {
   }
   return null;
 }
-export const wage = u => !regular(u) ? 0 : u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
+export const followFee = u => !regular(u) ? 0 : u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
 export function payroll(army) {
   let amount = 0,
     men = 0;
   for (const u of army.allies)
     if (u.health && regular(u) && (u.following || u.returningPay)) {
-      amount += wage(u);
+      amount += u.officer ? 3 : u.kind === 'horse' ? 10 : 5;
       men++;
     }
-  // Round once per payroll so the smallest denomination does not double infantry costs.
-  return { amount: Math.round(amount * 1.2), men };
+  return { amount, men };
 }
