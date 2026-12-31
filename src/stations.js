@@ -33,7 +33,7 @@ export function findPost(site, kind, team, collide, unit = null, preferred = nul
   const clear = (p) => {
     if (collide(p, cavalry ? 0.78 : 0.54, true)) return false;
     for (const other of team) {
-      if (other === unit || other.patrol || (!other.health && !other.enemy)) continue;
+      if (other === unit || other.patrol || (!other.health && !other.watch && other.kind!=='boss')) continue;
       const dx = Math.abs(other.home.x - p.x),
         dz = Math.abs(other.home.z - p.z);
       if (dx > 2 || dz > 2.45) continue;

@@ -1129,7 +1129,7 @@ export function createAtlas(g, level, town) {
       const name=nameOf(site),size=town?(tech?21:16):(tech?17:14);
       const detail=tech&&town, capitalCard=site===capital;
       const soldiers=detail?g.realm.soldiers(town):[];
-      const extra=detail?g.realm.otherTroops(town,soldiers):null;
+      const extra=detail?g.realm.otherTroops(town,soldiers,{hideHanWatch:true}):null;
       let other='';
       if(extra?.details){
         if(extra.groups===1) other='另有 '+extra.details;

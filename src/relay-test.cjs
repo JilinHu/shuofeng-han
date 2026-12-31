@@ -22,11 +22,15 @@ const {Scene}=require('three');
     }
     const base=t[20], roster=r.soldiers(base);
     const extra=r.otherTroops(base,roster);
+    const card=()=>r.otherTroops(base,r.soldiers(base),{hideHanWatch:true});
+    assert.match(extra.details,/汉巡哨 4 人/);
+    assert.equal(card().details,'');
     const visitor=a.allies[0];
     a.toggle(visitor);
     visitor.pos.copy(roster[0].pos);
     const present=r.otherTroops(base,r.soldiers(base));
     assert.equal(present.han,extra.han+1);
+    assert.equal(card().details,'随军 1 人');
     assert.match(present.details,/随军 1 人/);
     assert.equal(r.soldiers(base).length,roster.length);
     a.toggle(visitor);

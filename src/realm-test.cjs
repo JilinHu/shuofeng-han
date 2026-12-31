@@ -170,9 +170,13 @@ async function main() {
       assert(watch.every((u) => !u.health));
       assert(!t.owned && invaders.some((e) => e.camp === 0 && !e.march));
       assert(!r.train(0, 'bow'));
-      assert(guards.every((e) => !e.health && e.respawn > g.time + 30));
+      const rank = guards.filter(e=>!e.watch && !e.patrol && e.kind!=='boss');
+      assert(rank.every(e=>!e.health && !e.respawn));
       step(37);
-      assert(guards.some((e) => e.health));
+      assert(guards.every(e=>!e.health));
+      step(25);
+      assert(guards.some(e=>e.watch && e.health));
+      assert(rank.every(e=>!e.health));
     },
   );
 

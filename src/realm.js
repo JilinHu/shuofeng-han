@@ -736,8 +736,10 @@ export function createRealm(g, say) {
   }
   function school(t) {
     const s = strength(t);
-    const full = !s.room || (!t.owned && s.room <= s.fallen);
-    const paused = t.id === cap ? A.danger : t.underAttack;
+    // Only the named commander keeps a place. Ordinary losses refill in this one queue.
+    const full = !s.room || (s.absentBoss && s.room===1);
+    const paused = t.id === cap ? A.danger : t.underAttack ||
+      (!t.owned && (inRange(g.p,t.site,35) || A.allies.some(u=>u.health && inRange(u.pos,t.site,28))));
     const left = Math.max(0, Math.ceil((1 - t.drill) * drillSeconds(t)));
     return {
       ...s,
@@ -790,7 +792,7 @@ export function createRealm(g, say) {
           A.equipLocal(u,dst.training);
           A.station(u,dst.site);
         }else{
-          u.health=0;u.since=g.time-10;u.mode='dead';u.respawn=g.time+60;
+          u.health=0;u.since=g.time-10;u.mode='dead';u.respawn=0;
           u.march=u.raid=u.target=u.lock=null;delete u.campaign;
           u.active=false;
         }
@@ -912,7 +914,8 @@ export function createRealm(g, say) {
           A.station(u, capital);
         }
       for (const e of g.enemies) if (e.health && e.march?.to === t.id && inRange(e.pos, t.site, 24)) arrive(e);
-      for (const e of g.enemies) if (e.camp === t.id && !e.health) e.respawn = Math.max(e.respawn, g.time + 35);
+      for (const e of g.enemies) if (e.camp === t.id && !e.health && (e.watch || e.patrol || e.kind==='boss'))
+        e.respawn = Math.max(e.respawn, g.time + (e.kind==='boss' ? 160 : 60));
       redistribute();
       staffWatch(t);
       report(label(t) + '失守 · 敌军占领了校场', 4);
@@ -990,10 +993,10 @@ export function createRealm(g, say) {
     const walls = cityWalls.get(t.id);
     return walls ? inside(walls, u.pos, 2) : inRange(u.pos, t.site, 18);
   }
-  function otherTroops(t,soldiers) {
+  function otherTroops(t,soldiers,{hideHanWatch=false}={}) {
     const counted = new Set(soldiers);
     const extra = u=>u.health && !counted.has(u) && inTown(t,u);
-    const han = A.allies.filter(extra), foes = g.enemies.filter(extra);
+    const han = A.allies.filter(u=>!(hideHanWatch && u.watch) && extra(u)), foes = g.enemies.filter(extra);
     const counts = new Map();
     for (const u of [...han,...foes]) {
       const key = u.following ? '随军' : (u.enemy ? '敌' : '汉') +

@@ -33,6 +33,8 @@ const point = (a) => a.pos || a.p;
 function emptyBow() {
   return { positions: [], reset() {}, update() {}, volley() {} };
 }
+// A dead line soldier is never revived, even if an old save has a due timer.
+const canReturn = a => a.enemy && (a.watch || a.patrol || a.kind==='boss');
 const general = a => a.kind === 'boss' || a.officer || a.courtGeneral ||
   (a.campaign && a.commander && !a.commander.endsWith('部'));
 const rationFactor = a => a.rationUntil ? 1.1 : 1;
@@ -732,14 +734,22 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     return a;
   }
   function enemyRecruit(t,kind,watch=0){
-    if(t.owned||(!watch&&!g.realm.strength(t).room)||enemies.length>=enemyCapacity||!Object.hasOwn(trainingTimes,kind))return null;
-    const e=unit(enemies.length,kind,V(),t.id);
+    if(t.owned||(!watch&&!g.realm.strength(t).room)||!Object.hasOwn(trainingTimes,kind))return null;
+    // Recycle only the array slot, never the old soldier, orders or combat state.
+    const free = u => !u.health && !canReturn(u) && g.time-u.since>5 &&
+      !raiders.includes(u) && !arrows.some(q=>q.shooter===u || q.target===u);
+    let slot = enemies.findIndex(u=>u.camp===t.id && free(u));
+    if(slot<0 && enemies.length>=enemyCapacity)slot=enemies.findIndex(free);
+    if(slot<0)slot=enemies.length;
+    if(slot>=enemyCapacity)return null;
+    const e=unit(slot,kind,V(),t.id);
+    if(slot<enemies.length)e.retrained=true;
     e.name=kindName[kind];
     if(watch){e.watch=watch;e.beat=watch===1?1:6;e.wake=0;}
     station(e,t.site);
     e.pos.copy(e.home);
     e.slot.copy(e.home);
-    enemies.push(e);
+    enemies[slot]=e;
     return e;
   }
   function closest(a, list, range) {
@@ -763,10 +773,6 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     a.kind=kind;
     a.name=kindName[kind];a.maxHP=hp[kind];a.retrained=true;
     a.health=fraction>0?Math.max(1,Math.round(a.maxHP*fraction)):0;
-  }
-  function replacementKind(a){
-    const t=g.realm?.towns[a.camp];
-    return t&&!a.watch&&!a.patrol&&a.kind!=='boss'?t.training:a.kind;
   }
   function damage(a, raw, angle, force = 0, charge = false, source = 'player', duel = false) {
     if (g.parley?.held(a) || !a.health || (a.dueling && !duel)) return;
@@ -830,7 +836,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         g.history?.signal?.('fight',a.pos);
         g.realm?.reward(a, personal);
         if (personal) g.playerKills = (g.playerKills || 0) + 1;
-        a.respawn = t + (a.kind === 'boss' ? 160 : a.watch ? 60 : army.training.find(s=>s.kind===replacementKind(a)).period);
+        a.respawn = canReturn(a) ? t + (a.kind==='boss' ? 160 : a.watch ? 60 : trainingTimes[a.kind]) : 0;
         if (personal && !duel)
           g.flash = (charge ? '冲锋破敌' : '破敌') + (g.realm ? '　+' + g.realm.gain + ' 钱' : '');
         if (a.kind === 'boss') {
@@ -1120,8 +1126,9 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     if (!a.health) {
       if (
-        a.enemy &&
+        canReturn(a) &&
         !g.realm?.towns[a.camp]?.owned &&
+        !g.realm?.towns[a.camp]?.underAttack &&
         t >= a.respawn &&
         sq(g.p, a.home) > 28 ** 2 &&
         !closest({ pos: a.home }, allies, 18)
@@ -1129,11 +1136,6 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         if(g.realm && !a.watch && !a.patrol && !g.realm.strength(g.realm.towns[a.camp]).room){
           a.respawn=t+3;
           return;
-        }
-        const kind=replacementKind(a);
-        if(kind!==a.kind){
-          a.kind=kind;a.name=kindName[kind];a.maxHP=hp[kind];a.retrained=true;
-          station(a,camps[a.camp]);a.slot.copy(a.home);
         }
         a.pos.copy(a.home);
         a.health = a.maxHP;
@@ -1323,7 +1325,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         if (a.dueling || g.parley?.held(a)) continue;
         if (a.enemy && !a.health && g.parley?.active?.town.id===a.camp) continue;
         if (g.duel?.state && a.health && g.duel.clearLane(a, dt)) continue;
-        if (!a.health && (!a.enemy || t < a.respawn || g.realm?.towns[a.camp]?.owned) && t - a.since > 1)
+        if (!a.health && a.kind==='boss' && g.realm?.towns[a.camp]?.underAttack) a.respawn+=dt;
+        if (!a.health && (!canReturn(a) || t < a.respawn || g.realm?.towns[a.camp]?.owned) && t - a.since > 1)
           continue;
         if (
           a.watch &&
@@ -1686,6 +1689,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     if (!validateSave(s)) throw Error('军阵存档无效');
     function hydrate(u) {
       const a = copyFields(unit(u.i, u.kind, V(...u.home), u.camp), u, fields);
+      if (a.enemy && !canReturn(a)) a.respawn=0;
       // Preserve wounds in legacy campaigns, including fallen generals awaiting care.
       if (general(a)) rescaleHealth(a, unitHP(a, !a.enemy && s.provisions));
       for (const k of vectors) a[k].fromArray(u[k]);

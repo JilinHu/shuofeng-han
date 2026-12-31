@@ -22,12 +22,12 @@ export function rosterFor(t, army, enemies) {
   const qty = { spear: 0, bow: 0, shield: 0, horse: 0 };
   let count = 0,
     waiting = 0,
-    fallen = 0;
+    absentBoss = false;
   for (const u of t.owned ? army.allies : enemies) {
     if (!regular(u) || u.reserve) continue;
     const local = (u.enemy ? u.camp : (u.base ?? 'capital')) === t.id;
     if (!u.health) {
-      if (local && u.enemy) fallen++;
+      if (local && u.enemy && u.kind==='boss') absentBoss=true;
       continue;
     }
     if (local) count++;
@@ -36,7 +36,7 @@ export function rosterFor(t, army, enemies) {
     if (u.kind !== 'boss') qty[u.kind]++;
   }
   const room = Math.max(0, limit - count - waiting);
-  return { limit, mixed:t.id==='capital', count, waiting, qty, quota: targets[limit], room, fallen };
+  return { limit, mixed:t.id==='capital', count, waiting, qty, quota: targets[limit], room, absentBoss };
 }
 export function nextKind(s, kind, advance = false) {
   if (!s.room) return null;

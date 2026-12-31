@@ -21,6 +21,41 @@ const { Scene } = require('three');
     };
     return { g, r, a, t, talk, codec: createSaveData(g) };
   }
+  {
+    const {g,r,a,codec}=make(), town=r.towns[19];
+    const local=()=>g.enemies.filter(u=>u.camp===19);
+    const regular=()=>local().filter(u=>!u.watch && u.kind!=='boss');
+    assert.equal(town.site.name,'王险');
+    assert.equal(regular().length,14);
+    g.p.set(town.site.x+20,0,town.site.z);
+    for(const u of local())if(u.kind!=='boss')a.damage(u,10000,u.yaw);
+    g.time=100;
+    r.advanceSchool(town,100);
+    assert.equal(town.drill,0);
+    const old=JSON.parse(codec.encode());
+    for(const u of old.army.enemies)if(u.camp===19&&!u.watch&&!u.health)u.respawn=60;
+    codec.apply(old);
+    const fallen=regular();
+    g.p.set(0,0,0);
+    a.step(.1);
+    assert.equal(local().filter(u=>u.watch&&u.health).length,2);
+    assert(fallen.every(u=>!u.health && !u.respawn));
+    for(let n=1;n<=14;n++){
+      g.time+=59;
+      r.advanceSchool(town,59);
+      assert.equal(regular().filter(u=>u.health).length,n-1);
+      g.time++;
+      r.advanceSchool(town,1);
+      assert.equal(regular().filter(u=>u.health).length,n);
+      assert(fallen.every(u=>!u.health));
+    }
+    assert.equal(town.trained,14);
+    assert.equal(g.enemies.length,231);
+    assert(regular().every(u=>u.kind==='spear'));
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(regular().filter(u=>u.health).length,14);
+    console.log('OK Wangxian legacy timers, battle suspension, two sentries and 14 sequential new recruits');
+  }
   for (const [kills, salary] of [[0,10],[5,20],[12,30],[30,50],[60,80],[100,120],[180,180],[300,250],[500,340],[800,460],[1200,600]]) {
     const {g,r} = make();
     g.kills = kills;
@@ -128,10 +163,12 @@ const { Scene } = require('three');
     const e = g.enemies.at(-1);
     a.damage(e, 10000, 0);
     const city = r.towns[e.camp];
-    r.advanceSchool(city, 400);
-    assert.equal(r.strength(city).count, r.strength(city).limit-1);
     g.time = 242;
     a.step(1 / 60);
+    assert.equal(r.strength(city).count, r.strength(city).limit-1);
+    r.advanceSchool(city, r.drillSeconds(city));
+    assert.equal(e.health,0);
+    assert.notEqual(g.enemies[e.i],e);
     assert.equal(r.strength(city).count, r.strength(city).limit);
     const fresh = make();
     fresh.codec.apply(JSON.parse(codec.encode()));

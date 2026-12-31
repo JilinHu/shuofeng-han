@@ -296,31 +296,26 @@ async function main() {
     assert.deepEqual(g.realm.strength(t).qty,{spear:18,bow:15,shield:15,horse:12});
   });
 
-  check('Regular and boss deaths, delayed respawns, protected spawn radius', (g, army) => {
-    const [soldier, boss] = ['spear', 'boss'].map((kind) =>
-      g.enemies.find((e) => e.kind === kind && !e.patrol),
-    );
-    g.enemies.splice(0, g.enemies.length, soldier, boss);
-    for (const a of g.enemies) {
-      army.damage(a, 5000, a.yaw);
-      assert.equal(a.mode, 'dead');
-      assert.equal(a.health, 0);
-    }
-    assert.equal(g.kills, 2);
-    for (const [a, seconds] of [
-      [soldier, ({spear:60,bow:90,shield:120,horse:240})[soldier.kind]],
-      [boss, 160],
-    ]) {
-      assert.equal(a.respawn, seconds);
-      while (g.time + dt < seconds) g.move(dt, {});
-      assert.equal(a.health, 0);
+  check('Only sentries and commander can return, away from the player', (g, army) => {
+    const team=g.enemies.filter(u=>u.camp===19);
+    const soldier=team.find(u=>!u.watch&&u.kind!=='boss');
+    const sentry=team.find(u=>u.watch), boss=team.find(u=>u.kind==='boss');
+    for (const a of [soldier,sentry,boss]) army.damage(a,10000,a.yaw);
+    assert.equal(g.kills,3);
+    assert.equal(soldier.respawn,0);
+    for(const [a,seconds] of [[sentry,60],[boss,160]]) {
+      assert.equal(a.respawn,seconds);
+      g.time=seconds-0.1;
+      army.step(dt);
+      assert.equal(a.health,0);
       g.p.copy(a.home);
-      g.move(dt, {});
-      assert.equal(a.health, 0, 'Enemy reappeared inside the player');
-      g.p.set(200, 0, 0);
-      g.move(dt, {});
-      assert.equal(a.health, a.maxHP);
-      assert.equal(a.mode, 'idle');
+      g.time=seconds;
+      army.step(dt);
+      assert.equal(a.health,0);
+      g.p.set(200,0,0);
+      army.step(dt);
+      assert.equal(a.health,a.maxHP);
+      assert.equal(soldier.health,0);
     }
   });
 
