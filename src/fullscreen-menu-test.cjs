@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => !!document.fullscreenElement);
     for (const [width,height] of [[1920,1080],[1280,720],[2560,1440],[1024,768],[1440,900]]) {
       await page.setViewportSize({width,height});
-      for (const [key,id] of Object.entries({b:'district', h:'journal', g:'court', l:'archive', o:'controls'})) {
+      for (const [key,id] of Object.entries({m:'grid',b:'district', h:'journal', g:'court', l:'archive', o:'controls'})) {
         await page.keyboard.press(key);
         await page.locator('#'+id).waitFor();
         const result = await page.evaluate(id => {

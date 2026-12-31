@@ -153,9 +153,9 @@ async function main() {
     assert.equal(army.arrows.length, 0);
     assert.ok(army.allies.every((a) => !a.borrowed));
     step(181);
-    assert.equal(army.raised, 20);
+    assert.equal(army.raised, 21);
     assert.equal(army.borrow(kinds, 'B'), 8);
-    assert.equal(army.alive, 57);
+    assert.equal(army.alive, 58);
     assert.ok(army.allies.slice(-8).every((a) => a.pos.distanceTo(g.p) < 13));
     army.setPolicy({ drill: true, provisions: true, remount: true });
     army.reset();

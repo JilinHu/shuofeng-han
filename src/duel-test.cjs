@@ -140,7 +140,7 @@ async function main() {
     return { g, d, foe, mine, state, until, start, reload, charge, codec };
   }
 
-  const enemyVsPlayer = scaledDamage(28 * 0.78, 'front');
+  const enemyVsPlayer = scaledDamage(28 * 1.4 * 0.78, 'front');
   {
     const { g, d, foe, start, reload, charge, state, until, codec } = fixture();
     // Measure an ordinary frontal mounted thrust, excluding random blocking.
@@ -172,7 +172,7 @@ async function main() {
     const { g, d, mine, start, reload, charge, state, until } = fixture('卫青');
     const spectator = g.p.clone();
     const base = scaledDamage(26 * g.army.weapon(mine()), 'front');
-    const incoming = scaledDamage(44 * 0.86, 'front');
+    const incoming = scaledDamage(44 * 1.4 * 0.86, 'front');
     start();
     charge(1, strike(), strike(-0.02), [0, 0]);
     charge(2, strike(0.03), strike(-0.2), [0, 2 * base], true);

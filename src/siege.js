@@ -138,16 +138,18 @@ export function createSiege(scene,level,g,burst,say,audio) {
         continue;
       }
       if(within || c.mode!=='sealed')continue;
-      if(!(a.march?.to===c.id || (a.following && g.army.order==='charge' && c===local)))continue;
+      if(!(a.march?.to===c.id || (a.following && c===local && (g.army.charging(a) || distance(g.p,c)<5))))continue;
       a.target=null;
       const dest={x:c.x+((a.i%5)-2)*1.22,z:c.front+1.95};
       if(Math.abs(q.x-c.x)<3.84 && q.z>=c.front && q.z<c.front+3.35){
         a.speed=0;a.yaw=Math.PI;
         if(g.time>a.cool) {
           change(a,'thrust');a.since=g.time;a.cool=g.time+1.36;
-          damage(c,a.officer?19:10);
+          const rush = g.army.charging(a);
+          damage(c,Math.round((a.officer?19:10)*g.army.generalPower(a)*(rush?3:1)));
+          if (rush) a.lanceReady = false;
         } else if(g.time-a.since>.56)change(a,'idle');
-      } else steer(a,dest,4,.23,dt);
+      } else steer(a,dest,g.army.charging(a)?15.5:4,.23,dt);
       return true;
     }
     return false;

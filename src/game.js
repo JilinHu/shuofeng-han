@@ -273,7 +273,6 @@ function pause(on) {
   if (on && document.pointerLockElement) document.exitPointerLock();
   $('menu').hidden = !on;
   $('hud').hidden = on;
-  if (!on) audio.menuMusic(true);
   audio.update(0, 0, false, on);
   archive.save();
   if (on) showPage();
@@ -321,7 +320,6 @@ $('menu').addEventListener('click', (e) => {
 });
 function showPage() {
   sizeBook();
-  audio.menuMusic(['atlas', 'district', 'dialogue'].includes(page));
   refreshAt = sceneryAt = 0;
   $('archive').hidden = page !== 'archive';
   $('armory').hidden = page !== 'armory';

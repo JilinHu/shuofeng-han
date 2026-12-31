@@ -4,6 +4,7 @@ const T = require('three');
 
 async function main() {
   const { createBattle, dist } = await import('./battle.js');
+  const { createSaveData } = await import('./save.js');
   const { camps } = await import('./world.js');
   const { createFrameLimit } = await import('./clock.js');
   const dt = 1 / 60;
@@ -83,6 +84,76 @@ async function main() {
     assert.equal(army.selected, null);
   });
 
+  check('General stats and legacy wounds survive repeated saves', (g, army) => {
+    const codec = createSaveData(g);
+    const old = codec.snapshot();
+    const officer = old.army.allies.find(a => a.officer && a.kind === 'horse');
+    const boss = old.army.enemies.find(a => a.kind === 'boss' && !a.camp);
+    assert.equal(officer.maxHP, 375);
+    assert.equal(boss.maxHP, 660);
+    Object.assign(officer, {maxHP:250, health:100});
+    Object.assign(boss, {maxHP:440, health:220});
+    delete old.army.chargeAt;
+    codec.apply(old);
+    codec.apply(codec.snapshot());
+    const chief = g.enemies.find(a => a.i === boss.i);
+    const rider = army.allies.find(a => a.i === officer.i);
+    assert.deepEqual([chief.maxHP, chief.health, rider.maxHP, rider.health], [660,330,375,150]);
+    assert.equal(army.weapon(chief), 1.4);
+    assert.equal(army.weapon(rider), 1.4 * 1.34 * (1 + g.realm.tactics(rider)));
+    assert.equal(army.chargeAt, 0);
+  });
+
+  check('Cavalry alone gets one triple strike, then normal attacks during cooldown', (g, army) => {
+    g.time = 2;
+    g.p.set(40,0,5);
+    const rider = army.allies.find(a => a.kind === 'horse' && !a.officer && !a.watch);
+    const foot = army.allies.find(a => a.kind === 'spear' && !a.watch);
+    army.toggle(foot);
+    army.orderTroops(1);
+    assert.equal(army.chargeAt, 0);
+    army.toggle(rider);
+    rider.pos.set(40,0,7);
+    const target = opponent(g, 'spear', 0);
+    target.stun = 30;
+    army.orderTroops(1);
+    assert(army.charging(rider) && !army.charging(foot));
+    for (const factor of [3, 1]) {
+      const before = target.health;
+      target.yaw = Math.PI/2;
+      Object.assign(rider,{lock:target, done:false, since:g.time-.35, yaw:Math.PI, mode:'thrust'});
+      army.step(dt);
+      assert.equal(before-target.health, Math.round(37*factor*.49*1.03));
+      g.time++;
+      army.orderTroops(1);
+      assert.equal(army.chargeAt, 17);
+    }
+  });
+
+  check('One normal arrow and three simultaneous volley arrows, saved cooldowns', (g, army, step) => {
+    g.p.set(70,0,5);
+    const bow = army.allies.find(a => a.kind === 'bow' && !a.watch && !a.officer);
+    army.toggle(bow);
+    bow.pos.copy(g.p);
+    const target = opponent(g, 'spear', 18);
+    target.stun = 40;
+    step(46);
+    const shots = () => army.arrows.filter(q => q.shooter === bow);
+    assert.equal(shots().length, 1);
+    const start = g.time;
+    army.orderTroops(2);
+    step(45);
+    const burst = shots();
+    assert.equal(burst.length, 3);
+    assert.equal(new Set(burst.map(q => q.at)).size, 1);
+    assert.equal(new Set(burst.map(q => q.end.x)).size, 3);
+    army.orderTroops(2);
+    const codec = createSaveData(g);
+    codec.apply(codec.snapshot());
+    assert.equal(army.volleyAt, start + 30);
+    assert.equal(army.arrows.filter(q => q.commanded && q.shooter.i === bow.i).length, 3);
+  });
+
   check('E joins and leaves, F gathers in the capital, 1 charges, 2 fires arrows, 3 recalls', (g, army, step) => {
     g.p.set(15, 0, 8);
     const bow = army.allies.find((a) => a.kind === 'bow');
@@ -148,7 +219,7 @@ async function main() {
     assert.equal(army.blocks, 1);
   });
 
-  check('Sequential school, slower classes, and 40-soldier limit', (g,army)=>{
+  check('Sequential school, slower classes, and 60-soldier limit', (g,army)=>{
     const t=g.realm.towns.capital;
     g.history.setRate(0);
     const schedule=['spear','bow','shield','horse'];
@@ -160,10 +231,10 @@ async function main() {
       g.realm.advanceSchool(t,.02);
       assert.equal(army.raised,i+1);
     }
-    for(let j=0;j<30;j++)g.realm.advanceSchool(t,300);
-    assert.equal(army.regularAlive,40);
-    assert.equal(army.raised,19);
-    assert.deepEqual(g.realm.strength(t).qty,{spear:12,bow:10,shield:10,horse:8});
+    for(let j=0;j<60;j++)g.realm.advanceSchool(t,300);
+    assert.equal(g.realm.strength(t).count,60);
+    assert.equal(army.raised,39);
+    assert.deepEqual(g.realm.strength(t).qty,{spear:18,bow:15,shield:15,horse:12});
   });
 
   check('Regular and boss deaths, delayed respawns, protected spawn radius', (g, army) => {

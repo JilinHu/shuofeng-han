@@ -46,9 +46,10 @@ export function createCampaigns(g,r,report){
     for(let i=0;i<p.size;i++){
       const dx=(i%4-1.5)*2,dz=Math.floor(i/4)*2.35;
       const kind=i%6===5?'bow':i%6===4?'spear':'horse';
-      const u=army.enlist(kind,V(p.start[0]+dx,0,p.start[1]-5+dz),{campaign:p.id});
+      const role = {campaign:p.id};
+      if(!i)role.commander=hired?p.leader+'部':p.leader;
+      const u=army.enlist(kind,V(p.start[0]+dx,0,p.start[1]-5+dz),role);
       if(!u)break;
-      if(!i)u.commander=hired?p.leader+'部':p.leader;
       u.march={from:'capital',to:src.id,mission:'北征',when:g.time,index:0,
         points:p.route.map(([x,z])=>({x:x+dx,z:z+dz}))};
     }

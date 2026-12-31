@@ -1837,6 +1837,7 @@ export function createRanks(scene) {
             ? horseman
               ? duel ? (chief ? 1.608 : 1.537) : 1.86
               : 1.456
+            : walking && g.army.charging(s) ? 1.69
             : walking
               ? 0.65 + 0.48 * step
               : horseman

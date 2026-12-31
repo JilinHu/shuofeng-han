@@ -5,12 +5,13 @@ import { findPost, watchPosts, watchRoute } from './stations.js';
 import { createColumn } from './follow.js';
 import { detour } from './detour.js';
 import { bounds } from './terrain.js';
-import {periods as trainingTimes} from './muster.js';
+import {capitalLimit, townLimit, periods as trainingTimes} from './muster.js';
 export {trainingTimes};
 export const enemyCapacity=30*camps.length;
+// Keep the original save IDs for regulars and loans. Extra graduates use enlist().
 export const limit = 40;
 export const borrowLimit = 8;
-const localLimit = 20*camps.length + 40;
+const localLimit = townLimit*camps.length + capitalLimit;
 // Reserve independent places for the imperial escort and each town's watch.
 const auxLimit = localLimit + 60 + watchPosts.length * camps.length;
 export const allyCapacity = limit + borrowLimit + auxLimit;
@@ -32,8 +33,21 @@ const point = (a) => a.pos || a.p;
 function emptyBow() {
   return { positions: [], reset() {}, update() {}, volley() {} };
 }
+const general = a => a.kind === 'boss' || a.officer || a.courtGeneral ||
+  (a.campaign && a.commander && !a.commander.endsWith('部'));
+const generalPower = a => general(a) ? 1.4 : 1;
+function unitHP(a, fed = false, legacy = false) {
+  const base = hp[a.kind] + (a.kind === 'boss' ? a.camp * 60 : 0) +
+    (fed ? 35 : 0) + (a.elite ? 95 : a.officer ? 85 : 0);
+  return !legacy && general(a) ? Math.round(base * 1.5) : base;
+}
+function rescaleHealth(a, total) {
+  if (a.maxHP === total) return;
+  a.health = a.health ? Math.max(1, Math.round(a.health * total / a.maxHP)) : 0;
+  a.maxHP = total;
+}
 function unit(i, kind, home, camp = -1) {
-  const total = hp[kind] + (kind === 'boss' ? camp * 60 : 0);
+  const total = unitHP({kind, camp});
   return {
     i,
     kind,
@@ -100,6 +114,13 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     limit,
     order: 'hold',
     volleyAt: 0,
+    chargeAt: 0,
+    charging,
+    generalPower,
+    detachGeneral(a, name) {
+      a.commander = name + '部';
+      rescaleHealth(a, unitHP(a, provisions));
+    },
     hits: 0,
     danger: false,
     followers: 0,
@@ -278,7 +299,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   }
   const regularSlots = () => allies.length - onLoan - auxiliaries;
   function supply(a) {
-    const total = hp[a.kind] + (provisions ? 35 : 0) + (a.elite ? 95 : a.officer ? 85 : 0);
+    const total = unitHP(a, provisions);
     if (a.health > 0) a.health = min(total, a.health + max(0, total - a.maxHP));
     a.maxHP = total;
   }
@@ -439,6 +460,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       nearCamp: null,
       chief: null,
       volleyAt: 0,
+      chargeAt: 0,
       danger: false,
     });
     raidAt = g.time + 75;
@@ -541,7 +563,6 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       if (
         !s.health || s.dueling || s.campaign || s.watch || s.courtGeneral ||
         s.kind !== 'bow' ||
-        s.mode === 'draw' ||
         s.stun > g.time ||
         s.march?.mission === '回銮'
       )
@@ -551,23 +572,26 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       action(s, target, true);
       n++;
     }
-    if (!gate.length && !n) {
+    if (!(gate.length && bows.positions.length) && !n) {
       say('射程内没有敌军', 1.4);
       return;
     }
     army.hits = 0;
-    army.volleyAt = g.time + 6;
+    army.volleyAt = g.time + 30;
     arrowSound = g.time + 0.46;
     volleyReport = g.time + 2.9;
     audio.play('draw');
-    say('弓手齐射 · ' + (n + (gate.length ? bows.positions.length : 0)) + ' 人');
+    say('三箭齐射 · ' + (n + (gate.length ? bows.positions.length : 0)) + ' 人');
     if (gate.length)
       bows.volley(g, gate, (e, pos, origin) => {
         if (e.health) {
-          damage(e, 50, bearing(origin || V(0, 0, -12), e.pos), 2.5, false, 'arrow');
+          damage(e, 29, bearing(origin || V(0, 0, -12), e.pos), 2.5, false, 'arrow');
           army.hits++;
         }
       });
+  }
+  function charging(a) {
+    return army.order === 'charge' && a.following && a.kind === 'horse' && a.lanceReady && g.time < commandUntil;
   }
   function orderTroops(n) {
     if (g.dead) return;
@@ -605,21 +629,27 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       say('各部回防驻地');
       g.history?.signal?.('recall');
     } else if (n === 1) {
-      if (!army.alive) {
-        say('校场正在训练新兵');
+      if (g.time < army.chargeAt) {
+        say('骑兵整队 · ' + Math.ceil(army.chargeAt - g.time) + ' 秒', 1);
         return;
       }
-      if (!army.followers) {
-        say('暂无随军 · 对准士兵按 E，或进城按 F 召集本城驻军');
+      const riders = allies.filter(a => a.health && a.following && a.kind === 'horse' && !a.dueling && !a.campaign);
+      if (!riders.length) {
+        say('暂无随行骑兵');
         return;
       }
+      for (const a of riders) {
+        a.lanceReady = true;
+        a.retreat = a.cool = a.nextThink = 0;
+      }
+      army.chargeAt = g.time + 15;
       army.order = 'charge';
       focus = closest(g, enemies, 75);
       if (!focus && g.waypoint) focus = closest({ pos: g.waypoint }, enemies, 28);
-      commandUntil = g.time + 16;
+      commandUntil = g.time + 8;
       if (!focus) focus = { pos: V(g.p.x + sin(g.angle) * 27, 0, g.p.z - cos(g.angle) * 27) };
       audio.play('charge');
-      say('全军冲锋');
+      say('骑枪冲锋 · ' + riders.length + ' 骑');
     }
     army.selected = null;
     recount();
@@ -826,17 +856,16 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     const duration = clamp(start.distanceTo(end) / 31, 0.24, 1.42);
     if (e.velocity) end.addScaledVector(e.velocity, duration * 0.67);
     end.y = e === g ? (g.ride ? 1.85 : 1.12) : mounted(e) ? 1.65 : 1.16;
-    arrows.push({
-      start,
-      end,
-      at: g.time,
-      duration,
-      shooter: a,
-      target: e,
-      commanded: a.commanded,
-      angle: bearing(start, end),
-    });
-    army.shotCount++;
+    const spread = a.commanded ? 1 : 0;
+    const angle = bearing(start, end);
+    for (let side = -spread; side <= spread; side++) {
+      const aim = end.clone();
+      aim.x += side * 0.43 * cos(angle);
+      aim.z -= side * 0.43 * sin(angle);
+      arrows.push({start, end: aim, at: g.time, duration, shooter: a, target: e,
+        commanded: a.commanded, angle: bearing(start, aim)});
+      army.shotCount++;
+    }
     if (near(a.pos)) audio.play('swing');
   }
   function missiles() {
@@ -855,13 +884,13 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       }
       if (blockedPath?.(q.start, q.end)) continue;
       if (victim === g) wound(q.shooter, 12, true, q.angle);
-      else damage(victim, (q.commanded ? 54 : 29) * weapon(q.shooter), q.angle, 1.2, false, 'field');
+      else damage(victim, 29 * weapon(q.shooter), q.angle, 1.2, false, 'field');
       if (q.commanded) army.hits++;
     }
   }
   function weapon(a) {
-    if (a.enemy) return 1;
-    return (a.elite ? 1.47 : a.officer ? 1.34 : 1) * (1 + (g.realm?.tactics(a) || 0));
+    if (a.enemy) return generalPower(a);
+    return generalPower(a) * (a.elite ? 1.47 : a.officer ? 1.34 : 1) * (1 + (g.realm?.tactics(a) || 0));
   }
   function attack(a, dt) {
     const t = g.time - a.since,
@@ -881,7 +910,11 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
           !blockedPath?.(a.pos, target)
         ) {
           let raw = { boss: 44, horse: 37, shield: 26, spear: 33 }[a.kind] || 28;
-          if (e === g) wound(a, a.kind === 'boss' ? 28 : a.kind === 'horse' ? 22 : 17, false);
+          if (charging(a)) {
+            raw *= 3;
+            a.lanceReady = false;
+          }
+          if (e === g) wound(a, a.kind === 'boss' ? 28 * generalPower(a) : a.kind === 'horse' ? 22 : 17, false);
           else damage(e, raw * weapon(a), bearing(a.pos, target), mounted(a) ? 4 : 1.63, mounted(a), a.kind === 'spear' ? 'spear' : 'melee');
         }
       }
@@ -1111,7 +1144,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         if (!a.raid && !a.march && sq(a.home, q) > 45 ** 2) a.target = null;
       } else {
         const d = a.following
-          ? army.order === 'charge'
+          ? charging(a)
             ? 33
             : range
           : a.march && a.kind === 'bow'
@@ -1120,7 +1153,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         a.target = closest(a, enemies, d);
         if (
           (!a.following && !a.march && !a.watch && a.target && sq(a.target.pos, a.fieldPost || a.home) > 18 ** 2) ||
-          (a.following && army.order === 'follow' &&
+          (a.following && !charging(a) &&
             (sq(q, g.p) > 23 ** 2 || (a.target && blockedPath?.(q, point(a.target)))))
         )
           a.target = null;
@@ -1150,7 +1183,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         a.slot.set(q.x + sin(a.escape) * 4, 0, q.z + cos(a.escape) * 4);
         steer(a, a.slot, 6.6, 0.2, dt);
       } else if (obstructed) steer(a, pos, horse ? 8 : 3.7, 0.8, dt);
-      else if (d > r * 0.9) steer(a, pos, horse ? 9.8 : 4.05, r * 0.85, dt);
+      else if (d > r * 0.9) steer(a, pos, charging(a) ? 15.5 : horse ? 9.8 : 4.05, r * 0.85, dt);
       else {
         a.speed = 0;
         change(a, 'idle');
@@ -1163,11 +1196,11 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       if (!a.speed) a.yaw = face(a.yaw, 0, dt * 6);
     } else if (!enemy && a.following) {
       a.destination = null;
-      if (army.order === 'charge' && focus) {
+      if (charging(a) && focus) {
         const f = point(focus);
         a.slot.set(f.x + (a.rank % 5 - 2) * 1.85, 0, f.z + Math.floor(a.rank / 5) * 1.65);
         const gap = Math.sqrt(sq(q, a.slot));
-        const pace = horse ? min(15.5, 3.1 + gap * 1.8) : min(gap > 15 ? 7.85 : 5.65, 2.25 + gap * 1.65);
+        const pace = min(15.5, 3.1 + gap * 1.8);
         steer(a, a.slot, pace, 0.34, dt);
       } else column.move(a, horse, wing, dt, steer, idle);
       if (!a.speed) a.yaw = face(a.yaw, wing, dt * 6);
@@ -1195,7 +1228,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       const r = horse ? 0.81 : 0.51;
       // Limit separation while following or returning. Otherwise a crowd in
       // the gateway can cancel a soldier's entire forward step.
-      if (target || (a.following && army.order === 'charge') || (a.march && !returning && !a.officer) || a.raid || a.patrol || a.watch)
+      if (target || charging(a) || (a.march && !returning && !a.officer) || a.raid || a.patrol || a.watch)
         adjacent(a, enemy ? enemies : allies, r);
       else if (a.speed && (a.following || sq(a.fieldPost || a.home, q) > 0.5)) {
         const x = q.x,
@@ -1232,7 +1265,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     indexTeam(allies,hanGrid);indexTeam(enemies,foeGrid);
     recount();
     raid();
-    if (army.order === 'charge' && (t > commandUntil || focus?.health === 0)) {
+    if (army.order === 'charge' && (!focus || t >= commandUntil || !allies.some(a => a.health && charging(a)))) {
       army.order = 'follow';
       focus = null;
     }
@@ -1366,7 +1399,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   ];
   const extraNumbers = ['campaign','wake', 'drillAt', 'avoidUntil', 'escape', 'raidIndex', 'watch', 'beat', 'lookUntil'];
   const flags = ['enemy', 'alert', 'active', 'following', 'done'];
-  const extraFlags = ['commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
+  const extraFlags = ['lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
   const fields = [
     ...numbers,
     ...extraNumbers,
@@ -1417,6 +1450,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     return {
       ...copyFields({}, army, armyStats),
+      chargeAt: army.chargeAt,
       order: army.order,
       selected: ref(army.selected),
       allies: allies.map(record),
@@ -1495,6 +1529,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       typeof s.provisions !== 'boolean' ||
       !integer(s.serial) ||
       s.serial < limit + borrowLimit ||
+      (s.chargeAt !== undefined && !number(s.chargeAt)) ||
       !['hold', 'follow', 'charge'].includes(s.order) ||
       ![
         ...armyStats,
@@ -1586,12 +1621,12 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
           const chief=u.kind==='boss'&&u.camp>=6&&!!camps[u.camp]?.boss;
           if(i>=roster.length&&((!chief&&!Object.hasOwn(trainingTimes,u.kind))||u.reserve))return false;
           if(u.retrained && (roster[i]?.kind==='boss'||!Object.hasOwn(trainingTimes,u.kind)))return false;
-          const original=(!u.retrained&&roster[i])||(chief?{kind:'boss',name:camps[u.camp].boss,camp:u.camp,maxHP:hp.boss+u.camp*60}:{kind:u.kind,name:kindName[u.kind],maxHP:hp[u.kind]});
+          const original=(!u.retrained&&roster[i])||(chief?{kind:'boss',name:camps[u.camp].boss,camp:u.camp,maxHP:unitHP(u)}:{kind:u.kind,name:kindName[u.kind],maxHP:hp[u.kind]});
           if (
             u.i !== i ||
             u.kind !== original.kind ||
             u.name !== original.name ||
-            u.maxHP !== original.maxHP ||
+            (u.maxHP !== original.maxHP && !(u.kind === 'boss' && u.maxHP === unitHP(u,false,true))) ||
             !integer(u.camp, camps.length) ||
             (u.kind === 'boss' && u.camp !== original.camp) ||
             u.aux ||
@@ -1607,7 +1642,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
             u.name !== undefined ||
             typeof u.kind !== 'string' ||
             !Object.hasOwn(trainingTimes, u.kind) ||
-            u.maxHP !== hp[u.kind] + (s.provisions ? 35 : 0) + (u.elite ? 95 : u.officer ? 85 : 0) ||
+            (u.maxHP !== unitHP(u,s.provisions) && u.maxHP !== unitHP(u,s.provisions,true)) ||
             (!u.aux && (u.elite || u.officer || u.contract))
           )
             return false;
@@ -1627,6 +1662,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     if (!validateSave(s)) throw Error('军阵存档无效');
     function hydrate(u) {
       const a = copyFields(unit(u.i, u.kind, V(...u.home), u.camp), u, fields);
+      // Preserve wounds in legacy campaigns, including fallen generals awaiting care.
+      if (general(a)) rescaleHealth(a, unitHP(a, !a.enemy && s.provisions));
       for (const k of vectors) a[k].fromArray(u[k]);
       a.patrol = copyPatrol(u.patrol);
       a.march = copyMarch(u.march);
@@ -1688,6 +1725,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     auxiliaries = allies.filter((a) => a.aux).length;
     copyFields(army, s, armyStats);
     wing = s.wing;
+    army.chargeAt = s.chargeAt ?? 0;
     army.order = s.order;
     army.selected = deref(s.selected);
     commandUntil = s.commandUntil;

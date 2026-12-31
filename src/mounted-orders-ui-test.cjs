@@ -53,7 +53,7 @@ const assert = require('node:assert/strict');
     await tick(200);
     assert.equal(await prompt(),'');
     assert(await p.locator('#prompt').isHidden());
-    assert.doesNotMatch(await p.locator('#guide').textContent(),/下马/);
+    assert.equal(await p.locator('#guide').count(), 0);
     assert.equal(await p.locator('#call').textContent(),'下马');
     assert.equal(await p.locator('#use').textContent(),'交互');
     await key('e');

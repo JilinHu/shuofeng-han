@@ -32,8 +32,8 @@ button{font:inherit;border:0;outline-offset:4px;padding:0;color:inherit;backgrou
 #map{display:block;width:clamp(136px,12.3vw,201px);aspect-ratio:1;border-radius:50%;border:3px solid #382519;box-shadow:0 0 0 1px #ffe2ac,0 0 0 3px #38241c,0 5px 25px #200f084f}
 #where{font-weight:700;text-shadow:0 2px 5px #1f130a;font-size:14px;letter-spacing:.12em}
 kbd{font:700 13px "Microsoft YaHei",Arial;display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;border-radius:4px;padding:0 6px;background:#241b16a3;box-shadow:inset 0 0 0 1px #efddb6a6;color:#fff0d2;letter-spacing:.02em}
-#guide{position:absolute;display:flex;align-items:center;right:var(--pad);bottom:var(--pad);gap:14px;padding:10px 14px;font-size:13px;white-space:nowrap;border-radius:4px}
-#guide span{display:flex;align-items:center;gap:7px}
+
+
 #prompt,#toast,#mission,#charge{position:absolute;left:50%;transform:translateX(-50%);padding:10px 24px;display:flex;gap:10px;align-items:center;border-radius:3px;white-space:nowrap;transition:opacity .16s}
 #prompt{bottom:13%;border-block:1px solid #c59c5e;font-size:16px;font-weight:bold;letter-spacing:.08em}
 #prompt kbd{background:#ffdfa0;color:#28190b;font-size:15px;height:26px;min-width:26px}
@@ -97,21 +97,21 @@ footer button{font-weight:700;background:#4d3e2e;height:37px;padding:0 15px;bord
 footer button:hover{background:#765c3e}
 #resume{background:#8c2819;color:#ffefcb}
 #touch{display:none}
-@media(max-width:1080px){#mission{top:90px}#guide{gap:8px;padding:7px;font-size:12px}#guide kbd{font-size:11px}#prompt{bottom:17%}}
-@media(pointer:coarse){#guide{display:none}#touch{display:block}#minibtn{top:92px;bottom:auto}#map{width:112px}#mission{display:none}
+@media(max-width:1080px){#mission{top:90px}#prompt{bottom:17%}}
+@media(pointer:coarse){#touch{display:block}#minibtn{top:92px;bottom:auto}#map{width:112px}#mission{display:none}
 #touch button,#joy{position:absolute;background:#22120782;border:1px solid #fff0bb8c;border-radius:50%;width:65px;height:65px;right:24px;bottom:30px;pointer-events:auto;font-size:15px;font-weight:700}
 #touch #alt{right:102px}#touch #use{bottom:107px}#touch #run{bottom:107px;right:102px}#touch #call{bottom:34px;right:180px;width:55px;height:55px}
 #touch #sweep{bottom:111px;right:180px;width:55px;height:55px;color:#ffe29d;border-color:#dfae60}
 #sweepMeter{bottom:clamp(176px,30%,300px)}
 #joy{width:116px;height:116px;left:42px;bottom:42px;display:grid;place-items:center}#nub{width:42px;height:42px;border-radius:50%;background:#ffebbcaf}}
-@media(max-width:760px),(max-height:560px){:root{--pad:12px}#status{gap:7px}#zone{font-size:21px}#seal{width:32px;height:38px;font-size:22px}.bar{width:134px;height:8px;padding:1px}#health,#condition{font-size:10px}#tools{gap:4px}#tools button,#stats{min-width:31px;height:32px;gap:6px}#stats{padding:0 8px}#tools #fps{display:none}#map{width:86px}#minibtn{gap:6px}#where{font-size:11px}#guide{display:none}#prompt{padding:6px 10px;font-size:13px}#toast{top:20%}#mission{display:none}#grid{grid-template-columns:1fr}.panel{padding:19px}}
-#orders{position:absolute;bottom:calc(var(--pad) + 53px);right:var(--pad);display:flex;gap:6px;pointer-events:auto}
+@media(max-width:760px),(max-height:560px){:root{--pad:12px}#status{gap:7px}#zone{font-size:21px}#seal{width:32px;height:38px;font-size:22px}.bar{width:134px;height:8px;padding:1px}#health,#condition{font-size:10px}#tools{gap:4px}#tools button,#stats{min-width:31px;height:32px;gap:6px}#stats{padding:0 8px}#tools #fps{display:none}#map{width:86px}#minibtn{gap:6px}#where{font-size:11px}#prompt{padding:6px 10px;font-size:13px}#toast{top:20%}#mission{display:none}#grid{grid-template-columns:1fr}.panel{padding:19px}}
+#orders{position:absolute;bottom:var(--pad);right:var(--pad);display:flex;gap:6px;pointer-events:auto}
 #orders button{display:flex;align-items:center;gap:7px;position:relative;isolation:isolate;height:44px;font:700 15px var(--font);padding:0 12px;color:#ffebc3;border-radius:3px}
 #orders button.active{background:linear-gradient(#8f361e,#6a1c0d);box-shadow:inset 0 0 0 1px #fdcb82,0 1px 4px #26130760}
 #orders button:hover{color:white;box-shadow:inset 0 0 0 1px #ffe6ab,0 1px 4px #26130780}
 #orders kbd{font:700 13px Georgia;border-radius:2px;min-width:18px;height:20px;padding:0 3px}
 #orders svg{fill:none;stroke:currentColor;stroke-width:1.65;width:23px;height:23px;stroke-linecap:round;stroke-linejoin:round}
-#reload{position:absolute;left:2px;right:2px;bottom:1px;height:3px;background:#f3bd68;transform-origin:left}
+#rushReload,#reload{position:absolute;left:2px;right:2px;bottom:1px;height:3px;background:#f3bd68;transform-origin:left}
 #siege{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);min-width:318px;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding:1px 30px 8px;background:linear-gradient(90deg,transparent,#23180dd9 16%,#20150ed9 84%,transparent);border-image:linear-gradient(90deg,transparent,#ffc979,transparent) 1;border-width:1px 0;border-style:solid}
 #mission{position:static;transform:none;gap:10px;font-size:18px;padding:4px 0 6px;white-space:nowrap}
 #mission:before,#mission:after{width:33px}
@@ -123,11 +123,11 @@ footer button:hover{background:#765c3e}
 #gateHP{display:block;background:#f6c065;height:100%;transform-origin:left}
 #siege.danger #gateHP{background:#fb684c}#siege.danger #mission{color:#ffb58c}
 #siege.danger{background:linear-gradient(90deg,transparent,#601b0dec 16%,#4e160cf2 84%,transparent)}
-#hud.overview #aim,#hud.overview #marker,#hud.overview #prompt,#hud.overview #guide,#hud.overview #charge{display:none}
+#hud.overview #aim,#hud.overview #marker,#hud.overview #prompt,#hud.overview #charge{display:none}
 #hud.overview #orders{bottom:var(--pad)}
 #world{cursor:default}
 #menu,#menu *{touch-action:pan-y}
-@media(max-width:1120px){#siege{top:92px}#toast{top:24%}#orders{bottom:calc(var(--pad) + 51px)}#charge{bottom:24%}}
+@media(max-width:1120px){#siege{top:92px}#toast{top:24%}#charge{bottom:24%}}
 @media(pointer:coarse),(max-width:760px),(max-height:560px){
  #orders,#hud.overview #orders{bottom:var(--pad);right:var(--pad);gap:3px}#orders button{height:32px;gap:5px;padding:0 7px;font-size:13px}#orders svg{width:18px;height:18px}
  #siege{top:var(--pad);min-width:0;padding:1px 18px 6px}#siegeLine{gap:8px;font-size:11px}#siegeLine b{font-size:12px}#gateTrack{width:36px}#mission{display:flex;font-size:14px}
@@ -141,7 +141,7 @@ footer button:hover{background:#765c3e}
 #nav{position:absolute;top:calc(var(--pad) + 76px);left:var(--pad);padding:7px 12px;display:flex;align-items:center;gap:10px;font-size:13px}
 #bearing{font:700 20px/1 Georgia;color:#ffda8e;display:block}
 #troopInfo{position:absolute;left:var(--pad);top:calc(var(--pad) + 128px);white-space:pre-line;padding:10px 18px;line-height:1.85;font-size:14px;color:#ffdfa2}
-#hud.portrait #marker,#hud.portrait #prompt,#hud.portrait #aim,#hud.portrait #siege,#hud.portrait #guide,#hud.portrait #orders,#hud.portrait #minibtn{display:none}
+#hud.portrait #marker,#hud.portrait #prompt,#hud.portrait #aim,#hud.portrait #siege,#hud.portrait #orders,#hud.portrait #minibtn{display:none}
 #orders button{padding:0 10px}
 @media(max-width:1260px){#orders button{padding:0 7px;gap:4px}#orders svg{width:16px}}
 @media(max-width:1120px){#orders button{font-size:13px}#orders svg{display:none}#nav{top:156px}#troopInfo{top:210px}#prompt{bottom:20%}#toast{top:29%}}
@@ -396,7 +396,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 #keys .row{padding-block:4px}
 @media(max-width:850px){#cameraPrefs{font-size:12px;padding:9px 7px}.gainRow{gap:4px}#defaultLook{font-size:11px;padding-inline:4px}}
 @media(max-width:360px){.viewChoices,.gainRow{flex-wrap:wrap}}
-#kit{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 107px);pointer-events:auto;padding:8px 13px;font-size:13px;display:flex;align-items:center;gap:12px;border-right:2px solid #edbd69}
+#kit{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 54px);pointer-events:auto;padding:8px 13px;font-size:13px;display:flex;align-items:center;gap:12px;border-right:2px solid #edbd69}
 #weaponName{color:#ffe0a0;font-size:16px;letter-spacing:.13em}
 #weaponState{font-variant-numeric:tabular-nums;color:#ffedc6}
 #hud.overview #kit,#hud.portrait #kit{display:none}
@@ -438,13 +438,23 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 #returningGenerals:not(:empty){white-space:pre-line;line-height:1.6}
 #district .places{max-height:415px;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
 #atlas{touch-action:none}
-#menu .panel:has(#grid:not([hidden])){width:min(98vw,calc(196dvh - 200px));padding:12px 13px;max-height:98dvh;min-width:min(98vw,460px)}
-#menu .panel:has(#grid:not([hidden])) header{gap:2px;padding-bottom:6px;margin-bottom:7px}
-.panel:has(#grid:not([hidden])) :is(h1,footer){display:none}
-.panel:has(#grid:not([hidden])) #booktabs{margin:0 auto;gap:clamp(2px,1vw,12px)}
-#grid{display:block}
-#chart{width:100%;margin:auto}
-#grid:has(#mapDispatch:not([hidden])) #chart{max-width:max(360px,calc((97dvh - 226px) * var(--aspect,1)))}
+#grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:0;min-height:0}
+.mapFrame{container-type:size;display:grid;place-items:center;min-height:0;background:#372719;box-shadow:inset 0 0 0 1px #a6814c}
+#chart{width:min(100cqw,270cqh);height:min(100cqh,100cqw)}
+#atlas{height:100%;border:0;outline:1px solid #c69a5d;outline-offset:-1px}
+#grid .mapTools{margin-top:9px;gap:7px}
+#grid .mapTools button{background:linear-gradient(#553e2b,#382819);border:1px solid #a98555;color:#ffe6ae;padding:5px 13px}
+#grid .mapTools button:is(:hover,[aria-expanded=true],[aria-pressed=true]){background:#225147;border-color:#d2b379;color:#fff1cd}
+#grid #mapCommand{background:#792b1d}
+#grid #mapDest{letter-spacing:.05em;color:#efd6a4}
+@media(max-width:999px),(max-height:619px){
+  #menu .panel:has(#grid:not([hidden])){width:97vw;padding:14px;max-height:97dvh}
+  #menu .panel:has(#grid:not([hidden])) header{padding-bottom:7px;margin-bottom:8px}
+  #grid{grid-template-rows:min(90vw,max(225px,calc(97dvh - 196px))) auto auto}
+  #grid:has(#mapDispatch:not([hidden])){grid-template-rows:min(90vw,max(210px,calc(97dvh - 310px))) auto auto}
+  #grid .mapTools{gap:4px}
+  #grid .mapTools button{padding:4px 6px}
+}
 #northern{position:absolute;inset:1px;pointer-events:none}
 #northern button{pointer-events:auto;position:absolute;white-space:nowrap;border:2px solid #efc47b;background:#164e46;color:#fff1c4;font:bold calc(2.62cqw / var(--aspect,1))/1 var(--font);box-shadow:0 1px 3px #302215a6}
 #northern button[aria-pressed=true],#northern button:hover{color:#372111;background:#ffdd8a;border-color:#fff1c4}
@@ -507,7 +517,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 #hud.overview #unitPlates .unitPlate:not(.named){height:4px;width:29px;padding:0}
 #hud.overview #unitPlates .named{width:62px;height:6px}
 #hud.overview #unitPlates .named b{font-size:14px;line-height:18px;bottom:4px}
-#kit{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 107px);pointer-events:auto;padding:8px 13px;font-size:13px;display:flex;align-items:center;gap:12px;border-right:2px solid #edbd69}
+#kit{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 54px);pointer-events:auto;padding:8px 13px;font-size:13px;display:flex;align-items:center;gap:12px;border-right:2px solid #edbd69}
 #weaponName{color:#ffe0a0;font-size:16px;letter-spacing:.13em}
 #weaponState{font-variant-numeric:tabular-nums;color:#ffedc6}
 #hud.overview #kit,#hud.portrait #kit{display:none}
@@ -539,7 +549,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 @media(max-width:400px){#tools #stats{position:absolute;right:0;top:36px;font-size:12px;height:26px}#kills{font-size:15px}}
 /* Desktop menus share the viewport, keeping navigation outside the scrolling page. */
 @media (min-width:1000px) and (min-height:620px) {
-  #menu .panel:has(#grid[hidden]){
+  #menu .panel{
     zoom:var(--book-scale,1);
     width:min(1480px,calc(95vw / var(--book-scale,1)));
     height:min(1020px,calc(95dvh / var(--book-scale,1)));
@@ -547,8 +557,8 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
     display:grid;grid-template-rows:auto minmax(0,1fr) auto;
     padding:20px 27px;overflow:hidden;
   }
-  #menu .panel:has(#grid[hidden]) header{padding-bottom:10px;margin-bottom:12px}
-  #menu .panel:has(#grid[hidden]) footer{margin-top:12px}
+  #menu .panel header{padding-bottom:10px;margin-bottom:12px}
+  #menu .panel footer{margin-top:12px}
   #menu .panel>section:not(#grid){
     min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
     scrollbar-color:#927049 #241b15;touch-action:pan-y;padding-inline:2px;
@@ -599,7 +609,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
   #armory #weaponList svg{height:clamp(110px,16vh,190px)}
 }
 @media (min-width:1000px) and (min-height:620px) and (max-height:800px){
-  #menu .panel:has(#grid[hidden]){padding:14px 20px;height:calc(97dvh / var(--book-scale,1))}
+  #menu .panel{padding:14px 20px;height:calc(97dvh / var(--book-scale,1))}
   #district .dispatches>div{max-height:30px}
   #district .district-top{padding-block:6px}
   #district .division{margin-block:7px 4px;padding-top:6px}
@@ -628,8 +638,8 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 <div id="troopInfo" class="glass" hidden></div>
 <div id="orders">
 <button id="gather" class="glass" data-code="KeyF" title="仅召集当前所在己方城池的空闲驻军"><kbd>F</kbd><span id="allText">本城随行</span></button>
-<button id="rush" class="glass" data-code="Digit1" title="命令部众出击"><kbd>1</kbd><svg viewBox="0 0 24 24"><path d="M3 21 18 6m-5 2 8-5-4 9-4-4Zm-5 5-5 1m8 2-1 5"/></svg>冲锋</button>
-<button id="loose" class="glass" data-code="Digit2" title="命令弓手齐射"><kbd>2</kbd><svg viewBox="0 0 24 24"><path d="M3 4Q19 3 20 21L3 21 3 4Zm-1 18L21 3m-5 1 5-1-1 5"/></svg><span id="volleyLabel">齐射</span><i id="reload"></i></button>
+<button id="rush" class="glass" data-code="Digit1" title="随行骑兵骑枪冲锋 · 首击三倍攻击力 · 冷却15秒"><kbd>1</kbd><svg viewBox="0 0 24 24"><path d="M3 21 18 6m-5 2 8-5-4 9-4-4Zm-5 5-5 1m8 2-1 5"/></svg><span id="rushLabel">冲锋</span><i id="rushReload"></i></button>
+<button id="loose" class="glass" data-code="Digit2" title="弓手齐射 · 每人三箭 · 冷却30秒"><kbd>2</kbd><svg viewBox="0 0 24 24"><path d="M3 4Q19 3 20 21L3 21 3 4Zm-1 18L21 3m-5 1 5-1-1 5"/></svg><span id="volleyLabel">齐射</span><i id="reload"></i></button>
 <button id="defend" class="glass active" data-code="Digit3" title="返回各自驻地"><kbd>3</kbd><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6q1 8 8 11 7-3 8-11V5L12 2Zm0 4v12m-6-9h12"/></svg>回防</button>
 <button id="overlook" class="glass" data-code="KeyT" title="切换战场俯瞰"><kbd>T</kbd><svg viewBox="0 0 24 24"><path d="M2 12q10-14 20 0-10 14-20 0Z"/><circle cx="12" cy="12" r="3"/></svg><span id="overviewLabel">俯瞰</span></button>
 </div>
@@ -647,12 +657,11 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 </div><div id="marker" hidden></div><div id="flash"></div>
 <div id="prompt" class="glass" hidden></div><div id="toast" style="opacity:0"></div><div id="charge"></div>
 <div id="sweepMeter" hidden><div class="drawLabel"><b id="sweepLabel">蓄力</b><span id="sweepPercent"></span><small id="releaseLabel">松开横扫</small></div><span class="rail"><i id="sweepFill"></i></span></div>
-<div id="guide" class="glass"></div>
 <div id="touch"><div id="joy"><div id="nub"></div></div><button id="attack">突刺</button><button id="alt">格挡</button><button id="sweep" hidden>格挡</button><button id="use">交互</button><button id="run">疾跑</button><button id="call">唤马</button></div>
 </div>
 <div id="menu" hidden><div class="panel"><header><h1>大汉 · 从军行</h1><nav id="booktabs"><button data-page="atlas"><kbd>M</kbd>军图</button><button data-page="district"><kbd>B</kbd>军府</button><button data-page="journal"><kbd>H</kbd>生涯</button><button data-page="court"><kbd>G</kbd>朝堂</button><button data-page="archive"><kbd>L</kbd>存档</button><button data-page="controls"><kbd>O</kbd>操作</button></nav><button id="close">×</button></header>
 <section id="grid" hidden aria-label="军图">
-<div id="chart"><canvas id="atlas" width="780" height="780"></canvas><div id="officerPins" role="group" aria-label="已招募的武将"></div><div id="northern" role="group" aria-label="奉诏出征的汉军"></div></div>
+<div class="mapFrame"><div id="chart"><canvas id="atlas" width="780" height="780"></canvas><div id="officerPins" role="group" aria-label="已招募的武将"></div><div id="northern" role="group" aria-label="奉诏出征的汉军"></div></div></div>
 <div class="mapTools"><button id="allChina">全境</button><button id="hereMap">所在城域</button><span id="mapDest"></span><button id="mapCommand" aria-expanded="false" aria-controls="mapDispatch">将令</button><button id="mapLess" aria-label="缩小">−</button><span id="scaleReadout">1.0×</span><button id="mapMore" aria-label="放大">＋</button></div>
 <div id="mapDispatch" hidden><div id="officerOrders" role="group" aria-label="地图调将">
 <div class="dispatchRow" hidden><label for="mapOfficer">调将</label><select id="mapOfficer" aria-label="选择武将"></select><button id="recallOfficer">召回随行</button><button id="sendOfficer">地图派遣</button></div>
@@ -662,7 +671,7 @@ padding:20px 21px;outline:1px solid #936c3d7a;outline-offset:-6px;display:flex;f
 </section>
 <section id="controls" hidden aria-label="操作与设置"><h2>镜头设置</h2><div id="cameraPrefs" role="group" aria-label="镜头设置"><div class="gainRow"><label for="sensitivity">镜头灵敏度</label><input type="range" id="sensitivity" min="40" max="200" step="5" value="100"><output id="gainValue" for="sensitivity">100%</output><button id="defaultLook">恢复默认</button></div>
 <div class="viewChoices"><label><input type="checkbox" id="edgeTurn" checked>贴边续转</label><label title="鼠标横移窗口宽度的八成，镜头转过 360°"><input type="checkbox" id="fullSweep">一划一圈</label></div>
-<p id="viewHint"></p></div><div id="keys"></div><div id="mapHelp"><h2>军图</h2><p>滚轮缩放，放大后拖动平移。点地名设导航，点将名追踪，再点取消。放大至 2 倍可看驻军，人数不含巡哨和武将。青色底纹表示历年汉境，城牌表示当前归属。</p><p>青底金星标示汉将，红底金星标示敌将。展开「将令」可派遣已招募的将领，用「精确选点」让将领在城外驻守。菜单打开时军情实时更新。</p></div></section>
+<p id="viewHint"></p></div><div id="keys"></div><div id="mapHelp"><h2>军图</h2><p>滚轮缩放，放大后拖动平移。点地名设导航，点将名追踪，再点取消。全境默认南至成都，缩小可看更南地区。放大至 2 倍可看驻军，人数不含巡哨和武将。青色底纹表示历年汉境，城牌表示当前归属。</p><p>青底金星标示汉将，红底金星标示敌将。展开「将令」可派遣已招募的将领，用「精确选点」让将领在城外驻守。菜单打开时军情实时更新。</p></div></section>
 <section id="armory" hidden></section><section id="archive" hidden></section><section id="district" hidden></section><section id="journal" hidden></section><section id="court" hidden></section><footer><span id="saveStatus" role="status"></span><button id="reset">回到长安</button><button id="quality">画质 · 自适应</button><button id="resume">返回战场</button></footer></div></div>
 <div id="sleep"><div style="text-align:center"><h1>大汉 · 从军行</h1><p id="loadmsg" style="margin-top:15px">正在展开大汉舆图…</p></div></div>
 <script>window.addEventListener("error",e=>document.getElementById('loadmsg').textContent='启动遇到问题，请用开启硬件加速的 Edge 或 Chrome 打开。 '+e.message)</script>

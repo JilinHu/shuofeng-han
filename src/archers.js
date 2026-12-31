@@ -121,7 +121,7 @@ function kit(scene) {
   });
   const string = batch('Bowstrings', 16, (o) => cyl(o, 0xffdfa9, 0.007, 1, 0, 0.5, 0, 0.007, 4), true);
   // Arrow origin is at its point. The shaft extends back along local +Z.
-  const shaft = batch('Arrow shafts', 8, (o) => {
+  const shaft = batch('Arrow shafts', 24, (o) => {
     rod(o, wood, 0.02, V(0, 0, 0.084), V(0, 0, 1.01), 6);
     rod(o, 0xffc763, 0.021, V(0, 0, 0.19), V(0, 0, 0.39), 5);
     cyl(o, 0xc3cacc, 0, 0.134, 0, 0, 0.067, 0.048, 4).rotation.x = -pi / 2;
@@ -150,7 +150,7 @@ function kit(scene) {
       side: T.DoubleSide,
       forceSinglePass: true,
     }),
-    8,
+    24,
   );
   trail.name = 'Volley trails';
   trail.frustumCulled = false;
@@ -180,10 +180,19 @@ export function createArchers(scene) {
     q.setFromUnitVectors(axis, along.normalize());
     mesh.setMatrixAt(i, m.compose(a, q, stretch).premultiply(base));
   }
-  function arrow(i, point, direction) {
+  function hideVolley(mesh, i) {
+    for (let j = i; j < 24; j += 8) mesh.setMatrixAt(j, hidden);
+  }
+  function arrow(i, point, direction, spread = 0) {
     m.lookAt(zero, direction, worldUp).setPosition(point);
     shaft.setMatrixAt(i, m);
     trail.setMatrixAt(i, m);
+    for (const side of [-1, 1]) {
+      const j = side < 0 ? i + 8 : i + 16;
+      m.elements[12] = point.x + side * spread;
+      shaft.setMatrixAt(j, m);
+      trail.setMatrixAt(j, m);
+    }
   }
   const grip = V(),
     nock = V(),
@@ -325,7 +334,7 @@ export function createArchers(scene) {
         poses = arrows = true;
         if (!s.launch) {
           active = true;
-          trail.setMatrixAt(i, hidden);
+          hideVolley(trail, i);
           continue;
         }
       }
@@ -352,21 +361,28 @@ export function createArchers(scene) {
         aim.y += 4 * s.lift * (1 - 2 * u);
         if (u >= 1 && !s.checked) {
           s.checked = true;
-          let hit = null,
-            dist = 0.77 ** 2;
-          for (const enemy of enemies) {
-            if (enemy.health <= 0) continue;
-            const d = (enemy.pos.x - s.dest.x) ** 2 + (enemy.pos.z - s.dest.z) ** 2;
-            if (d < dist) {
-              hit = enemy;
-              dist = d;
+          let landed = false;
+          for (const side of [-1, 0, 1]) {
+            const dest = s.dest.clone();
+            dest.x += side * 0.4;
+            let hit = null, dist = 0.77 ** 2;
+            for (const enemy of enemies) {
+              if (enemy.health <= 0) continue;
+              const d = (enemy.pos.x - dest.x) ** 2 + (enemy.pos.z - dest.z) ** 2;
+              if (d < dist) {
+                hit = enemy;
+                dist = d;
+              }
+            }
+            if (hit) {
+              impact(hit, dest, s.origin);
+              landed = true;
             }
           }
-          if (hit) {
-            impact(hit, s.dest.clone(), s.origin);
+          if (landed) {
             s.done = true;
-            shaft.setMatrixAt(i, hidden);
-            trail.setMatrixAt(i, hidden);
+            hideVolley(shaft, i);
+            hideVolley(trail, i);
             continue;
           }
         }
@@ -374,14 +390,14 @@ export function createArchers(scene) {
           tip.y = -0.053;
           s.landed = true;
         }
-        arrow(i, tip, aim);
-        if (s.landed) trail.setMatrixAt(i, hidden);
+        arrow(i, tip, aim, 0.4 * Math.min(1, u));
+        if (s.landed) hideVolley(trail, i);
       }
       if (s.landed) {
         if (t > s.duration + 2.46) {
           s.done = true;
           arrows = true;
-          shaft.setMatrixAt(i, hidden);
+          hideVolley(shaft, i);
         }
       } else flying = true;
       if (!s.done) active = true;

@@ -27,8 +27,9 @@ const assert = require('node:assert/strict');
       [name, u.base, Boolean(u.officer && u.health && !u.following && !u.march)])),
       [['程不识',13,true],['李蔡',12,true],['韩安国',9,true]]);
     await shot('opening-generals');
-    for (const id of ['keys', 'controls', 'cameraPrefs', 'mapDispatch', 'quality', 'reset'])
+    for (const id of ['keys', 'controls', 'cameraPrefs', 'mapDispatch'])
       assert(!(await p.locator('#' + id).isVisible()), id);
+    for (const id of ['quality','reset','resume']) assert(await p.locator('#'+id).isVisible());
     await p.locator('[data-page="controls"]').click();
     assert.equal(await p.locator('#keys .row').count(), 21);
     assert(!(await p.locator('#atlas').isVisible()));
@@ -66,6 +67,9 @@ const assert = require('node:assert/strict');
     assert(await p.locator('#mapOfficer').isVisible());
     await p.locator('#mapCommand').click();
     await p.locator('#hereMap').click();
+    assert.equal(await p.locator('#scaleReadout').innerText(), '3.0×');
+    await p.locator('#mapMore').click();
+    await p.locator('#mapMore').click();
     assert.equal(await p.locator('#northern button:visible').count(), 0);
     await p.locator('#allChina').click();
     for (const [width, height] of [

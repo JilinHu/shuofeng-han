@@ -48,7 +48,7 @@ const path = require('node:path');
     assert(box.width > 1300 && box.height < 820);
     await p.click('#mapMore');
     await p.click('#allChina');
-    assert.equal(await p.locator('#scaleReadout').innerText(),'1.0×');
+    assert.equal(await p.locator('#scaleReadout').innerText(),'1.6×');
     assert(await p.evaluate(() => musicBus.value > .35));
     await p.keyboard.press('b');
     const action = id => p.locator('[data-do="' + id + '"]').click();
@@ -74,8 +74,12 @@ const path = require('node:path');
     assert(await p.evaluate(id => game.g.realm.clinic(game.g.realm.towns[id]).seconds > 0 && musicBus.value > .35, town.id));
     await action('leave');
     assert(await p.locator('[data-do="site-' + town.id + '"].chosen').isVisible());
-    await p.keyboard.press('g');
-    await p.waitForFunction(() => musicBus.value < .01);
+    for (const [key, id] of [['h','journal'], ['l','archive'], ['o','controls'], ['g','court']]) {
+      await p.keyboard.press(key);
+      await p.locator('#'+id).waitFor();
+      await p.waitForTimeout(300);
+      assert(await p.evaluate(() => musicBus.value > .35 && musicLoops.length === 2), id);
+    }
     await p.evaluate(() => {
       const {g} = game;
       g.p.set(400,0,5);

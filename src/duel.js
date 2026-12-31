@@ -175,7 +175,7 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
   }
   function normal(u, victim) {
     if (u===g) return scaledDamage(63 + (g.buff>g.time?24:0) + (g.sharp>0?25:0), 'front', true);
-    if (victim===g) return scaledDamage(28*0.78,'front');
+    if (victim===g) return scaledDamage(28*A.weapon(u)*0.78,'front');
     const raw={boss:44, horse:37, shield:26, spear:33, bow:29}[u.kind];
     return scaledDamage(raw*A.weapon(u)*(victim.officer?0.86:1),'front');
   }

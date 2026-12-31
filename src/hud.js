@@ -12,7 +12,7 @@ const help = [
   ['Home · C', '镜头回正 / 锁定或释放鼠标'],
   ['对准将士 · E', '步行、骑马均可命其随行或回防，左键可选中'],
   ['F · P', '召集本城驻军 / 人物近景'],
-  ['1 · 2 · 3', '冲锋 / 齐射 / 回防'],
+  ['1 · 2 · 3', '骑兵冲锋（三倍首击，15秒） / 弓手齐射（三箭，30秒） / 回防'],
   ['T · 滚轮', '战场俯瞰 / 拉近拉远'],
   ['X · J / K', '向敌将邀战 / 决斗出枪、格挡'],
   ['I · E', '标记最近武器架 / 靠近换装'],
@@ -28,24 +28,6 @@ const help = [
   ['O', '操作说明与镜头设置'],
   ['Y · N', '调整年速 / 标记当前差事'],
   ['V · R', '开关声音 / 回到长安'],
-];
-const guide = [
-  [
-    ['方向键 / WASD', '移动'],
-    ['Shift', '疾跑'],
-    ['左键', '突刺'],
-    ['右键', '格挡'],
-    ['K', '格挡'],
-    ['P', '近景'],
-  ],
-  [
-    ['WASD', '移动'],
-    ['Shift', '加速'],
-    ['左键', '突刺'],
-    ['右键', '格挡'],
-    ['K', '冲锋'],
-    ['空格', '勒马'],
-  ],
 ];
 function text(id, str) {
   const el = $(id);
@@ -171,7 +153,10 @@ export function createHud(g, level, town) {
       }
       const cd = max(0, army.volleyAt - t);
       text('volleyLabel', cd ? Math.ceil(cd) + ' 秒' : '齐射');
-      $('reload').style.transform = 'scaleX(' + (1 - cd / 6) + ')';
+      $('reload').style.transform = 'scaleX(' + (1 - cd / 30) + ')';
+      const rush = max(0, army.chargeAt - t);
+      text('rushLabel', rush ? Math.ceil(rush) + ' 秒' : '冲锋');
+      $('rushReload').style.transform = 'scaleX(' + (1 - rush / 15) + ')';
       $('rush').classList.toggle('active', army.order === 'charge');
       $('defend').classList.toggle('active', army.order === 'hold');
       $('overlook').classList.toggle('active', !!g.tactical);
@@ -335,11 +320,6 @@ export function createHud(g, level, town) {
       oldGuide = guideId;
       const [primary,secondary] = {spear:['突刺',r?'骑枪冲锋':'格挡'],sword:['挥剑','举盾'],
         bow:['松手放箭','瞄准'],crossbow:['按住连射','瞄准']}[g.gear.kind];
-      const attackHint = g.gear.ranged ? primary : primary + ' · 长按重击';
-      const shared = r && g.gear.kind === 'spear';
-      $('guide').innerHTML = guide[r].filter(([k]) => !shared || k !== 'K')
-        .map(([k, v]) => '<span><kbd>' + (shared && k === '右键' ? '右键 / K' : k) + '</kbd>' +
-        (k==='左键'?attackHint:k==='右键'?secondary:v) + '</span>').join('');
       text('attack',g.gear.kind==='bow'?'拉弓':g.gear.kind==='crossbow'?'连射':primary);
       $('sweep').hidden = !g.gear.ranged && (!r || g.gear.kind==='spear');
       text('sweep',secondary);

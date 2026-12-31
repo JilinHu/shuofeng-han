@@ -1125,7 +1125,7 @@ export function createRealm(g, say) {
     pay(o.cost);
     if(court?.courtGeneral)A.retire(court);
     r.hired.set(o.name, u);
-    for(const c of r.campaigns.active())if(c.leader===name&&c.lead)c.lead.commander=name+'部';
+    for(const c of r.campaigns.active())if(c.leader===name&&c.lead)A.detachGeneral(c.lead,name);
     A.order = 'follow';
     A.recount();
     return '';

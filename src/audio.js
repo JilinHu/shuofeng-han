@@ -78,14 +78,8 @@ export function createAudio() {
     music = score(ctx, value => gain(value, soundtrack));
     document.addEventListener('visibilitychange', syncMusic);
   }
-  let keepMusic = true;
   function syncMusic() {
-    chase(soundtrack.gain, active && keepMusic && !document.hidden ? 0.37 : 0);
-  }
-  function menuMusic(on) {
-    if (on === keepMusic) return;
-    keepMusic = on;
-    if (ctx) syncMusic();
+    chase(soundtrack.gain, active && !document.hidden ? 0.37 : 0);
   }
   function enable(on = true) {
     active = !!on;
@@ -260,7 +254,7 @@ export function createAudio() {
       silent = paused;
       chase(mix.gain, silent ? 0 : 0.37);
     }
-    if (keepMusic && dt > 0) music(dt, danger);
+    if (dt > 0) music(dt, danger);
     if (silent) return;
     elapsed += dt;
     speed = Math.abs(speed);
@@ -298,5 +292,5 @@ export function createAudio() {
       stride++;
     }
   }
-  return { enable, play, update, menuMusic };
+  return { enable, play, update };
 }

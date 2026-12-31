@@ -75,11 +75,15 @@ const assert=require('node:assert/strict');
     g.p.set(-250,0,-171);
     a.forEach((u,i)=>{u.pos.set(-250+i%5*1.8-3.6,0,-173+Math.floor(i/5)*1.9);});
     step(20);const closed=town.mode;g.army.orderTroops(1);
+    step(300);
+    const cavalryDamage = town.max - town.hp;
+    // Leading the column to the gate brings regular troops into the siege.
+    g.p.set(town.x,0,town.front+3);
     step(1140);
-    return {outside,closed,attacking:a.length,hp:town.hp,inside:a.filter(u=>u.pos.z<town.front).length};
+    return {outside,closed,cavalryDamage,attacking:a.length,hp:town.hp,inside:a.filter(u=>u.pos.z<town.front).length};
   });
   console.log('Troops',assault);
-  assert.ok(assault.outside>0 && assault.closed==='sealed' && assault.hp===0 && assault.inside>0);
+  assert.ok(assault.outside>0 && assault.closed==='sealed' && assault.cavalryDamage>0 && assault.cavalryDamage<560 && assault.hp===0 && assault.inside>0);
   assert.ok(log.wall>-185 && log.z>-185 && log.z< -183);
   assert.equal(log.before,'sealed');assert.ok(log.hp<560 && log.hp>0);assert.equal(log.restored,log.hp);
   assert.equal(log.after,'breach');assert.ok(log.entered< -185);

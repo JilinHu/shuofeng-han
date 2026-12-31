@@ -219,10 +219,10 @@ async function main() {
       assert(r.recruit('horse'));
       assert.equal(r.coins, balance - 110);
       // Provide a large treasury solely to test quantity limits independently of price.
-      r.coins = 2000;
-      for (let i = 0; i < 18; i++) assert.equal(r.recruit('spear'), '');
+      r.coins = 4000;
+      for (let i = 0; i < 38; i++) assert.equal(r.recruit('spear'), '');
       assert(r.recruit('spear'));
-      assert.equal(a.allies.filter((s) => s.contract).length, 19);
+      assert.equal(a.allies.filter((s) => s.contract).length, 39);
       talk('merchant');
       for (let i = 0; i < 3; i++) assert.equal(r.buy(3), '');
       assert(r.buy() && r.food === 12);
@@ -238,7 +238,7 @@ async function main() {
       assert.equal(r.coins, 20);
       assert(r.hire('李广'));
       const captain = r.hired.get('李广');
-      assert(captain.officer && captain.following && captain.maxHP === 175);
+      assert(captain.officer && captain.following && captain.maxHP === 263);
       const bow = a.allies.find((s) => !s.officer && s.kind === 'bow');
       bow.pos.copy(captain.pos);
       assert.equal(r.tactics(bow), 0.22);

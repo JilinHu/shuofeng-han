@@ -61,7 +61,7 @@ export function createMissiles(scene) {
   cyl(src, 0xe3d8bc, 0.004, 0.155, 0, 0.5, 0, 0.055, 5);
   for (let i = 0; i < 2; i++) box(src, 0xffe3a2, 0.11, 0.21, 0.014, 0, -0.34, 0, i * 1.57);
   const geo = bake(src, false, false).children[0];
-  const shaft = new T.InstancedMesh(geo.geometry, geo.material, 96);
+  const shaft = new T.InstancedMesh(geo.geometry, geo.material, 512);
   const player=new T.Group();
   cyl(player,0xc78635,.016,.86,0,-.49,0,.016,7);
   cyl(player,0xebe9da,.001,.13,0,-.065,0,.036,6);
@@ -78,7 +78,7 @@ export function createMissiles(scene) {
   const trails = new T.InstancedMesh(
     new T.CylinderGeometry(0.033, 0.001, 2.35, 5),
     new T.MeshBasicMaterial({ color: 0xffdc8c, transparent: true, opacity: 0.63, depthWrite: false }),
-    96,
+    512,
   );
   const tmp = new T.Object3D(),
     axis = V(0, 1, 0),
@@ -108,7 +108,7 @@ export function createMissiles(scene) {
     }
     tmp.scale.setScalar(1);
     for (const p of g.army.arrows) {
-      if (i >= 96) break;
+      if (i >= 512) break;
       let u = (g.time - p.at) / p.duration,
         lift = p.lift ?? 1.22 * p.duration ** 2;
       tmp.scale.setScalar(p.tower === undefined ? 1 : 1.55);

@@ -133,9 +133,9 @@ const styles = `
 #journal .rankHead button:hover {background:#e4ba77}
 #journal .rankBook progress {display:block;width:100%;height:9px;accent-color:#246654;margin:12px 0}
 #journal .rankBook table {border-collapse:collapse;width:100%;text-align:center;font-variant-numeric:tabular-nums}
-#journal .rankBook :is(th,td) {padding:clamp(7px,1.35vh,16px) 4px;border-bottom:1px solid #a9824b80}
+#journal .rankBook :is(th,td) {padding:clamp(4px,.65vh,8px) 4px;border-bottom:1px solid #a9824b80}
 #journal .rankBook thead {background:#553723;color:#fff0ce}
-#journal .rankBook tbody th {font:700 19px var(--font)}
+#journal .rankBook tbody th {font:700 17px var(--font)}
 #journal .rankBook tr[aria-current=true] {background:#235548;color:#fff4cf}
 #journal .rankBook p {margin-top:12px;font-size:13px;line-height:1.7;color:#5e3b1c}
 @media(max-width:860px){
@@ -143,7 +143,7 @@ const styles = `
   #journal .rankBook {padding:12px 7px;font-size:12px}
   #journal .rankBook tbody th {font-size:15px}
   #journal .rankHead h2 {font-size:20px}
-  #journal .rankBook :is(th,td) {padding:9px 2px}
+  #journal .rankBook :is(th,td) {padding:6px 2px}
 }
 @media(max-width:780px){
   #journal .roll {gap:10px;flex-wrap:wrap;padding:12px}

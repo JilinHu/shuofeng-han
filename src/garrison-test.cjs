@@ -161,10 +161,10 @@ async function main() {
     }
     for (const town of towns) assert.equal(r.garrison(town).length, 10);
     talk(towns[0]);
-    recruit(5);
+    recruit(10);
     talk(towns[1]);recruit(5);talk(towns[2]);recruit(2);talk(towns[0]);
-    assert.equal(contracts().length, 12);
-    assert.equal(r.garrison(towns[0]).length, 15);
+    assert.equal(contracts().length, 17);
+    assert.equal(r.garrison(towns[0]).length, 20);
     assert(r.recruit('spear'));
     assert(codec.valid(JSON.parse(codec.encode())));
     console.log('OK regional drill and paid troops alongside permanent sentries');
@@ -213,10 +213,10 @@ async function main() {
     const { g, a, r, step, talk, recruit, contracts, stationed } = setup();
     const city = r.towns.capital;
     talk(city);
-    a.toggle(a.allies[0]);
+    a.toggle(a.allies.find(u => u.kind === 'horse' && !u.watch));
     a.orderTroops(1);
-    recruit(19);
-    assert.equal(contracts().length, 19);
+    recruit(39);
+    assert.equal(contracts().length, 39);
     assert(r.recruit('spear'));
     step(1);
     assert.equal(a.followers, 1, 'new recruits were automatically enlisted in the current expedition');
@@ -257,7 +257,7 @@ async function main() {
       });
     save.apply(old);
     step(15);
-    assert.equal(contracts().length, 19);
+    assert.equal(contracts().length, 39);
     stationed(city, contracts());
     console.log('OK old save with overlapping positions settles into separate posts');
   }
@@ -337,7 +337,7 @@ async function main() {
     assert(locals.every((u) => u.following));
     assert(watch.every((u) => !u.following));
     step(2);
-    recruit(4);
+    recruit(9);
     assert.equal(a.followers, 7, 'a previous local summons must not cover future recruits');
     a.orderTroops(3);
     assert(r.dispatch('capital',town.id,5));

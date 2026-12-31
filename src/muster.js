@@ -3,10 +3,13 @@
 export const kinds = ['spear', 'bow', 'shield', 'horse'];
 export const periods = { spear: 60, bow: 90, shield: 120, horse: 240 };
 export const cycleSeconds = 5 * 60;
+export const capitalLimit = 60;
+export const townLimit = 20;
+export const headquartersLimit = 50;
 const targets = {
-  40: { spear: 12, bow: 10, shield: 10, horse: 8 },
-  15: { spear: 15, bow: 15, shield: 15, horse: 15 },
-  30: { spear: 9, bow: 8, shield: 7, horse: 6 },
+  [capitalLimit]: { spear: 18, bow: 15, shield: 15, horse: 12 },
+  [townLimit]: Object.fromEntries(kinds.map(k => [k, townLimit])),
+  [headquartersLimit]: Object.fromEntries(kinds.map(k => [k, headquartersLimit])),
 };
 // Only Chang'an has a mixed yard. Specialities belong to the site, not its owner.
 const specialties=['spear','shield','horse','bow','horse','shield','horse','horse','bow','shield','bow','spear','horse','horse','bow',
@@ -15,7 +18,7 @@ export const specialty=id=>specialties[id]||'spear';
 export const regular = u => (!u.campaign || u.enemy) && !u.elite && !u.borrowed &&
   !u.watch && !u.patrol && !u.courtGeneral;
 export function rosterFor(t, army, enemies) {
-  const limit = t.id === 'capital' ? 40 : !t.owned && t.id === 6 ? 30 : 15;
+  const limit = t.id === 'capital' ? capitalLimit : !t.owned && t.id === 6 ? headquartersLimit : townLimit;
   const qty = { spear: 0, bow: 0, shield: 0, horse: 0 };
   let count = 0,
     waiting = 0,

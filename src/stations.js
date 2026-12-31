@@ -13,10 +13,10 @@ function plan(site) {
   };
   if (site === capital) {
     for (const z of [-15.8, -17.68]) for (let i = 0; i < 7; i++) pair(3.62 + i * 1.87, z - site.z);
-    for (const x of [3.62, 7.49, 11.15, 13.02, 14.89]) pair(x, -19.62 - site.z);
-    for (let i = 0; i < 6; i++) pair(1.2 + i * 1.89, -22.86 - site.z);
     for (const z of [-6.15, -8.05, 15.1, 17.15, 19.2, 21.25])
       for (let i = 0; i < 5; i++) pair(9 + i * 1.97, z - site.z);
+    for (const x of [3.62, 7.49, 11.15, 13.02, 14.89]) pair(x, -19.62 - site.z);
+    for (let i = 0; i < 6; i++) pair(1.2 + i * 1.89, -22.86 - site.z);
   } else {
     // Six files in the central court. The two aisles along the stalls belong
     // to the sentries. Large relief columns form extra ranks outside the gate.

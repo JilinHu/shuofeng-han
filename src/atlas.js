@@ -71,19 +71,21 @@ function fog(c, x, y, r, col) {
 
 // One hand-drawn terrain layer shared by the close-range map and the atlas.
 // Local random state keeps the drawing independent of the 3-D terrain generator.
+// Continue the parchment beyond the playable boundary on wide displays.
+const paperEdge = 1700;
 function paper(level) {
   const buffer = document.createElement('canvas'),
     density = Math.min(4, Math.floor(2048 / Math.max(2 * bounds.x, bounds.south - bounds.north)));
-  buffer.width = 2 * bounds.x * density;
+  buffer.width = 2 * paperEdge * density;
   buffer.height = (bounds.south - bounds.north) * density;
   const c = buffer.getContext('2d');
   c.lineJoin = c.lineCap = 'round';
-  c.setTransform(density, 0, 0, density, bounds.x * density, -bounds.north * density);
+  c.setTransform(density, 0, 0, density, paperEdge * density, -bounds.north * density);
   let seed = 3241;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rx = () => bounds.x * (2 * random() - 1),
     rz = () => bounds.north + (bounds.south - bounds.north) * random();
-  fill(c, -bounds.x, bounds.north, bounds.x * 2, bounds.south - bounds.north, '#e1c28b');
+  fill(c, -paperEdge, bounds.north, paperEdge * 2, bounds.south - bounds.north, '#e1c28b');
   for (let i = 0; i < 152; i++) fog(c, rx(), rz(), 15 + random() * 63, i % 3 ? '#fbe3ad9e' : '#ac693d44');
   for (const s of camps) fog(c, s.x, s.z, 94, pigments[s.id % pigments.length]);
   fog(c, 0, 15, 100, '#73915579');
@@ -301,8 +303,16 @@ function paper(level) {
       disk(c, thing.x, thing.z, 0.87, { well: '#316983', drum: '#b63319', rack: '#714423' }[thing.kind]);
   }
   for(const r of rivers){path(c,r,'#beceb4',6);path(c,r,'#487f86',3.6);}
-  path(c,coast,'#477375',3,'#78a7a6');
-  for(let j=0;j<6;j++)path(c,coast.map(([x,z])=>[x+j*2,z+j*1.7]),'#dbe3bc62',.9);
+  for (const side of [-1,1]) {
+    for (let i=0;i<90;i++) fog(c,side*(bounds.x+random()*800),rz(),24+random()*96,i%3?'#fbe3ad9e':'#ac693d44');
+    for (let i=0;i<9;i++) {
+      const x=bounds.x+40+random()*550, z=rz();
+      for (let j=0;j<14;j++) ridge(side*(x+15*j),z+5*j+random()*23,11+random()*18);
+    }
+  }
+  const shore = [...coast.slice(0,-2),[paperEdge,860],[paperEdge,-286],[1150,-236],[1040,-260],coast[0]];
+  path(c,shore,'#477375',3,'#78a7a6');
+  for(let j=0;j<6;j++)path(c,shore.map(([x,z])=>[x+j*2,z+j*1.7]),'#dbe3bc62',.9);
   return buffer;
 }
 
@@ -771,12 +781,13 @@ export function createAtlas(g, level, town) {
 
   const background = paper(level);
   const staticMap = document.createElement('canvas');
-  let fitWidth = true;
+  const overviewScale = baseScale * 1.6;
+  const overviewZ = 330 - 353 / overviewScale;
+  let preset = 'allChina';
   function resizeAtlas() {
-    const panel = board.closest('.panel');
-    if (!panel.clientWidth) return;
-    const available = Math.max(265, innerHeight * .98 - panel.querySelector('header').offsetHeight - 76);
-    const width = Math.round(780 * clamp((panel.clientWidth - 26) / available, 1, 2));
+    const chart = board.parentElement;
+    if (!chart.clientHeight || !chart.clientWidth) return;
+    const width = Math.round(780 * chart.clientWidth / chart.clientHeight);
     if (staticMap.width === width) return;
     mapWidth = width;
     board.parentElement.style.setProperty('--aspect', width / 780);
@@ -786,10 +797,7 @@ export function createAtlas(g, level, town) {
     staticMap.width = width;
     staticMap.height = 780;
     frame(staticMap.getContext('2d'));
-    if (fitWidth) {
-      mapScale = (mapWidth - 60) / (2 * bounds.x);
-      centerZ = g.p.z;
-    }
+    if (preset === 'allChina') return constrainView(overviewScale, 0, overviewZ);
     constrainView(mapScale, centerX, centerZ);
   }
   const armies = g.army;
@@ -1061,7 +1069,7 @@ export function createAtlas(g, level, town) {
       period=active.length;
       const c=historical.getContext('2d');
       c.drawImage(background,0,0);
-      c.save();c.translate(bounds.x,-bounds.north);
+      c.save();c.translate(paperEdge,-bounds.north);
       c.lineJoin='round';
       c.beginPath();
       for(const polygon of [heart,...active.map(a=>a[1])]){
@@ -1102,7 +1110,7 @@ export function createAtlas(g, level, town) {
     const scale=mapScale/baseScale;
     c.drawImage(staticMap,0,0);
     c.save();c.beginPath();c.rect(0,0,mapWidth,708);c.clip();
-    c.drawImage(survey(),X(-bounds.x),Z(bounds.north),scaleX*scale,scaleY*scale);
+    c.drawImage(survey(),X(-paperEdge),Z(bounds.north),2*paperEdge*mapScale,scaleY*scale);
     if(scale>1.8)walls(c,X,Z,false);
     const fixed=[],areas=[];
     for(const t of g.realm.campaigns.active())if(t.lead){
@@ -1181,6 +1189,8 @@ export function createAtlas(g, level, town) {
         areas.push(b);label(c,name,X(x),Z(z)+dy,size,name.includes('海')?'#214752':'#72461e','center',true,'#edd6a577');break;
       }
     }
+    for (const id of ['allChina','hereMap'])
+      document.getElementById(id).setAttribute('aria-pressed', String(preset === id));
     text(document.getElementById('scaleReadout'),scale.toFixed(1)+'×');
   }
   // Spread close dots in screen space only. Game coordinates never change.
@@ -1265,20 +1275,20 @@ export function createAtlas(g, level, town) {
     const dx=Math.max(0,bounds.x-(mapWidth-60)/2/mapScale),dz=Math.max(0,(bounds.south-bounds.north)/2-329/mapScale);
     centerX=clamp(x,-dx,dx);centerZ=clamp(z,10-dz,10+dz);
   }
-  function setView(scale,x,z){
-    fitWidth = false;
+  function setView(scale,x,z,view = ''){
+    preset = view;
     constrainView(scale,x,z);
     atlas();
   }
-  document.getElementById('allChina').onclick=()=>setView(baseScale,0,10);
-  document.getElementById('hereMap').onclick=()=>setView(baseScale*6,g.p.x,g.p.z);
+  document.getElementById('allChina').onclick=()=>setView(overviewScale,0,overviewZ,'allChina');
+  document.getElementById('hereMap').onclick=()=>setView(baseScale*3,g.p.x,g.p.z,'hereMap');
   for(const k of [-1,1])document.getElementById(k===1?'mapMore':'mapLess').onclick=()=>setView(mapScale*1.7**k,centerX,centerZ);
   let drag=null,moved=false;
   board.addEventListener('wheel',e=>{
     e.preventDefault();e.stopPropagation();
-    const r=board.getBoundingClientRect(),k=mapWidth/board.clientWidth;
+    const r=board.getBoundingClientRect(),k=mapWidth/r.width;
     const scale=clamp(mapScale*Math.exp(-e.deltaY*.0024),baseScale,baseScale*12);
-    setView(scale,centerX+((e.clientX-r.left-board.clientLeft)*k-mapWidth/2)*(1/mapScale-1/scale),centerZ+((e.clientY-r.top-board.clientTop)*780/board.clientHeight-355)*(1/mapScale-1/scale));
+    setView(scale,centerX+((e.clientX-r.left)*k-mapWidth/2)*(1/mapScale-1/scale),centerZ+((e.clientY-r.top)*780/r.height-355)*(1/mapScale-1/scale));
   },{passive:false});
   board.onpointerdown=e=>{
     moved=false;drag={x:e.clientX,y:e.clientY,cx:centerX,cz:centerZ};board.setPointerCapture(e.pointerId);
@@ -1287,21 +1297,23 @@ export function createAtlas(g, level, town) {
     if(!drag||mapScale===baseScale)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!moved&&Math.hypot(dx,dy)<4)return;
-    moved=true;const k=mapWidth/board.clientWidth/mapScale;
-    setView(mapScale,drag.cx-dx*k,drag.cz-dy*k);
+    moved=true;const k=mapWidth/board.getBoundingClientRect().width/mapScale;
+    const z = drag.cz-dy*k;
+    setView(mapScale,drag.cx-dx*k,mapScale === overviewScale ? Math.min(overviewZ,z) : z);
   };
   board.onlostpointercapture=()=>drag=null;
   board.style.cursor = 'crosshair';
   board.addEventListener('click', (e) => {
     if(moved)return;
     const r = board.getBoundingClientRect();
-    const u = ((e.clientX - r.left - board.clientLeft) * mapWidth) / board.clientWidth,
-      v = ((e.clientY - r.top - board.clientTop) * 780) / board.clientHeight;
+    const u = ((e.clientX - r.left) * mapWidth) / r.width,
+      v = ((e.clientY - r.top) * 780) / r.height;
     if (v >= 708) return;
     const pick =
       !exact.checked &&
       (pins.find((m) => Math.hypot(m.x - u, m.y - v) < 7) ||
         pins.find((m) => u >= m.left && u <= m.left + m.w && v >= m.top && v <= m.top + m.h));
+    if (!pick && Math.abs(centerX+(u-mapWidth/2)/mapScale)>bounds.x) return;
     const goal =
       pick?.site || {
         x: clamp(centerX+(u - mapWidth/2) / mapScale, -bounds.x + 1, bounds.x - 1),
@@ -1428,9 +1440,9 @@ export function createAtlas(g, level, town) {
     fill(c, 0, 0, 400, 400, '#91633b');
     c.drawImage(
       background,
-      X(-bounds.x),
+      X(-paperEdge),
       Z(bounds.north),
-      2 * bounds.x * k,
+      2 * paperEdge * k,
       (bounds.south - bounds.north) * k,
     );
     walls(c,X,Z,true);

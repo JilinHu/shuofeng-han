@@ -397,6 +397,14 @@ async function main() {
     for(let i=0;i<14;i++) kill();
     c.step();
     assert.equal(c.promotions['校尉'],133);
+    assert.equal(c.threshold,180);
+    g.kills = g.playerKills = 240;
+    c.step();
+    assert.equal(c.rank,'大将军');
+    assert.equal(c.threshold,0);
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(c.promotions['大将军'],133);
+    assert.equal(c.salary,600);
     const data = JSON.parse(codec.encode());
     data.court.promotions['校尉'] = 139;
     assert(!codec.valid(data));

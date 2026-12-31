@@ -23,9 +23,9 @@ const assert=require('node:assert/strict');
   assert.equal(await p.evaluate(()=>game.g.waypoint.column),3);
   await p.locator('#hereMap').click();
   await p.screenshot({path:'../outputs/empire-zoom.jpg',quality:94});
-  assert.equal(await p.locator('#scaleReadout').textContent(),'6.0×');
+  assert.equal(await p.locator('#scaleReadout').textContent(),'3.0×');
   await p.locator('#allChina').click();
-  assert.equal(await p.locator('#scaleReadout').textContent(),'1.0×');
+  assert.equal(await p.locator('#scaleReadout').textContent(),'1.6×');
   const out=await p.evaluate(()=>{
     const g=game.g,steps=[];
     for(let j=0;j<9;j++){

@@ -97,7 +97,7 @@ async function main() {
     assert.equal(await send.innerText(), '更改军令');
     await send.click();
     await p.click('#allChina');
-    await pick(390, 320); // 上郡 at z=-80 on the expanded map.
+    await pick(390, 451); // 上郡 at z=-80 on the expanded map.
     assert.match(await p.locator('#officerHint').textContent(), /上郡/);
     await send.click();
     assert.equal(li(await saved()).march.to, 0);

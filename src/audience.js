@@ -59,7 +59,7 @@ export function createAudience(g) {
       c.prestige +
       '　累计 ' +
       c.earned +
-      (c.threshold ? '　距晋升 ' + (c.threshold - c.earned) : '　位至校尉');
+      (c.threshold ? '　距晋升 ' + (c.threshold - c.earned) : '　已至最高军职');
     $('petitions').replaceChildren(
       ...proposals.map((p) => {
         const b = document.createElement('button'),

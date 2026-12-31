@@ -21,7 +21,7 @@ const { Scene } = require('three');
     };
     return { g, r, a, t, talk, codec: createSaveData(g) };
   }
-  for (const [kills, salary] of [[0,10],[5,20],[12,30],[30,50],[60,80],[100,120]]) {
+  for (const [kills, salary] of [[0,10],[5,20],[12,30],[30,50],[60,80],[100,120],[180,180],[300,250],[500,340],[800,460],[1200,600]]) {
     const {g,r} = make();
     g.kills = kills;
     g.court.refresh();
@@ -92,18 +92,18 @@ const { Scene } = require('three');
     const { g, r, t, a, codec } = make();
     const town = r.towns[0];
     town.owned = true;
-    for (let i = 0; i < 12; i++) r.advanceSchool(town, 300);
+    for (let i = 0; i < 17; i++) r.advanceSchool(town, 300);
     assert.equal(r.dispatch('capital', 0, 3), '');
     assert.equal(r.strength(town).waiting, 3);
     assert(r.dispatch('capital', 0, 1));
     r.advanceSchool(town, 300);
-    assert.equal(town.trained, 12);
+    assert.equal(town.trained, 17);
     for (const u of a.allies.filter((u) => u.march)) r.arrive(u);
-    assert.equal(r.strength(town).count, 15);
+    assert.equal(r.strength(town).count, 20);
     assert.equal(r.strength(t).count, 18);
     a.allies.filter((u) => u.base === 0).forEach((u) => (u.following = true));
     r.advanceSchool(town, 300);
-    assert.equal(r.strength(town).count, 15);
+    assert.equal(r.strength(town).count, 20);
     const lost = a.allies.find((u) => u.base === 0 && u.kind === 'spear');
     a.damage(lost, 10000, 0);
     r.advanceSchool(town, 5);
@@ -111,10 +111,10 @@ const { Scene } = require('three');
     codec.apply(JSON.parse(codec.encode()));
     assert.equal(town.drill, fraction);
     r.advanceSchool(town, 300);
-    assert.equal(r.strength(town).count, 15);
+    assert.equal(r.strength(town).count, 20);
     for (let i = 0; i < 55; i++) r.advanceSchool(t, 300);
-    assert.equal(r.strength(t).count, 40);
-    assert.equal(r.strength(town).count, 15);
+    assert.equal(r.strength(t).count, 60);
+    assert.equal(r.strength(town).count, 20);
     assert(codec.valid(JSON.parse(codec.encode())));
     console.log('OK transport reservations, recall, casualties and transferred capital slots');
   }
@@ -122,9 +122,9 @@ const { Scene } = require('three');
     const { g, r, a, codec } = make();
     for (const t of r.list.filter(t=>!t.owned)) {
       for (let i = 0; i < 40; i++) r.advanceSchool(t, 400);
-      assert.equal(r.strength(t).count, t.id===6?30:15);
+      assert.equal(r.strength(t).count, t.id===6?50:20);
     }
-    assert.equal(g.enemies.length, 273);
+    assert.equal(g.enemies.length, 358);
     const e = g.enemies.at(-1);
     a.damage(e, 10000, 0);
     const city = r.towns[e.camp];
@@ -135,9 +135,9 @@ const { Scene } = require('three');
     assert.equal(r.strength(city).count, r.strength(city).limit);
     const fresh = make();
     fresh.codec.apply(JSON.parse(codec.encode()));
-    assert.equal(fresh.g.enemies.length, 273);
-    assert.equal(fresh.r.strength(fresh.r.towns[0]).count, 15);
-    console.log('OK enemy rosters, 30 at headquarters, 15 per region, 48 separate patrols');
+    assert.equal(fresh.g.enemies.length, 358);
+    assert.equal(fresh.r.strength(fresh.r.towns[0]).count, 20);
+    console.log('OK enemy rosters, 50 at headquarters, 20 per region, 48 separate patrols');
   }
   {
     const { g, r, t, a, codec } = make();
@@ -145,16 +145,16 @@ const { Scene } = require('three');
       town.owned = true;
       for (let i = 0; i < 45; i++) r.advanceSchool(town, 300);
       const s = r.strength(town);
-      assert.equal(s.count, town === t ? 40 : 15);
+      assert.equal(s.count, town === t ? 60 : 20);
       if(town===t)assert.deepEqual(s.qty,s.quota);
-      else assert.equal(s.qty[town.training],15);
+      else assert.equal(s.qty[town.training],20);
     }
-    assert.equal(r.wages().men, 325);
+    assert.equal(r.wages().men, 440);
     codec.apply(JSON.parse(codec.encode()));
     assert.equal(a.allies.filter((u) => u.watch).length, 76);
-    assert.equal(r.wages().amount, 457);
-    assert.equal(a.alive, 325);
-    console.log('OK all twenty allied cities, 325 troops plus 76 sentries');
+    assert.equal(r.wages().amount, 616);
+    assert.equal(a.alive, 440);
+    console.log('OK all twenty allied cities, 440 troops plus 76 sentries');
   }
 })().catch((e) => {
   console.error(e);
