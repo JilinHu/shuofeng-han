@@ -6,7 +6,8 @@ import { bounds } from './terrain.js';
 // back to the inside of the lane. Distances are in metres and times in seconds.
 export const run = 4.15, turnTime = 1.16, half = 12.6, side = 0.825;
 const cross = run * Math.acos(1.55 / half) / pi;
-export const ideal = cross - 0.54, windowSize = 0.25, rounds = 5;
+export const ideal = cross - 0.54, windowSize = 0.15, rounds = 5;
+const precise = offset => abs(offset) <= 0.05 + 1e-8;
 const point = (u) => u.pos || u.p;
 const gap = (a,b) => hypot(a.x - b.x, a.z - b.z);
 const facing = (a,b) => atan2(b.x-a.x,b.z-a.z);
@@ -16,7 +17,7 @@ const phaseNames = ['form','pass','turn','finish'];
 // Only the first attack in each pass counts. No random rival roll.
 export function decide(mine) {
   if (!validHit(mine)) return { winner:1, reason:!mine ? '未出枪' : mine.offset<0 ? '出枪过早' : '出枪过迟' };
-  return { winner:0, reason:abs(mine.offset)<=.08 ? '正中金线' : '突刺命中' };
+  return { winner:0, reason:precise(mine.offset) ? '正中金线' : '突刺命中' };
 }
 
 function mark(lane, along, across) {
@@ -166,7 +167,7 @@ export function createDuel(g, { collide, wound, audio, burst, say }) {
     s.score[result.winner]++;
     const won=s.round===rounds && s.score[0]>=3;
     if (!result.winner) {
-      const fraction=abs(s.mine?.offset ?? 1)<=.08 ? .22 : .16;
+      const fraction=precise(s.mine.offset) ? .22 : .16;
       const amount=won ? foe.health : Math.max(1, Math.round(foe.maxHP*fraction));
       if (hero===g && g.sharp) g.sharp--;
       A.damage(foe,amount,facing(point(hero),foe.pos),0,false,hero===g?'player':'melee',true);

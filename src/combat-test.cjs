@@ -37,6 +37,49 @@ async function main() {
     return e;
   }
 
+  check('A mounted mixed column marches at foot pace, then charges or rides free', (g,a,step)=>{
+    const rider=a.allies.find(u=>u.kind==='horse');
+    const foot=a.allies.find(u=>u.kind==='bow');
+    g.ride=true;
+    g.p.set(120,0,300);
+    g.horse.root.position.copy(g.p);
+    rider.pos.set(124,0,304);
+    foot.pos.set(122,0,304);
+    a.toggle(rider);
+    a.toggle(foot);
+    const run={KeyW:true,ShiftLeft:true};
+    step(240,run);
+    for(const u of [g,rider,foot])assert(Math.abs(u.speed-4.7)<.12,'mixed pace '+u.speed);
+    step(60,{KeyK:true,KeyW:true});
+    assert(g.charging && g.speed>12);
+    step(90,run);
+    assert(Math.abs(g.speed-4.7)<.01);
+    a.damage(foot,10000,0);
+    step(60,run);
+    assert(g.speed>12 && rider.following);
+  });
+
+  check('Imperial riders wait for delayed infantry on both legs', (g,a)=>{
+    assert(g.realm.launch(0));
+    const team=g.realm.expedition.group;
+    for(const mission of ['护驾','回銮']){
+      const lead=team[0], foot=team[1];
+      team.forEach((u,i)=>{
+        const x=100+i*4;
+        u.pos.set(x,0,300);
+        u.march={mission,index:0,points:[{x,z:200}]};
+      });
+      for(let i=0;i<60;i++){g.time+=dt;a.step(dt);}
+      for(const u of team)assert(Math.abs(u.speed-4.7)<.01);
+      foot.pos.z+=15;
+      const before=lead.pos.clone();
+      for(let i=0;i<45;i++){g.time+=dt;a.step(dt);}
+      assert(lead.pos.distanceTo(before)<.001);
+      for(let i=0;i<90;i++){g.time+=dt;a.step(dt);}
+      assert(lead.pos.z<before.z-3 && foot.pos.z-lead.pos.z<=10.1);
+    }
+  });
+
   check('Fallen hero stays in battle while followers fight, including across saves', (g, army, step) => {
     const codec = createSaveData(g);
     g.p.set(200,0,0);

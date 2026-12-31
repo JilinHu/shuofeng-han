@@ -894,7 +894,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
           // Blend through sideways motion as the thumbstick crosses the horizontal axis.
           const pace = z < 0 ? 3.4 : run && !tired ? 12.8 : 6.2;
           const speed = 2.6 + (pace - 2.6) * ease(abs(z) * 2);
-          moveInView(x, z, k.Space ? 0 : speed, dt);
+          moveInView(x, z, k.Space ? 0 : min(speed,g.army.marchLimit), dt);
         }
         if (vx * vx + vz * vz < 0.015 ** 2) vx = vz = 0;
         // The horse turns into a forward run, but can back up or sidestep independently.
@@ -932,7 +932,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
         const sprint = run && !g.guard && !tired;
         let m = using ? 0 : g.guard ? 1.85 : g.attack || g.windup ? 2.24 : sprint ? 5.8 : 2.48;
         if (t < g.stun) m *= 0.22;
-        moveInView(x, z, m, dt);
+        moveInView(x, z, min(m,g.army.marchLimit), dt);
         g.speed = hypot(vx, vz);
         if(g.history.work&&!using)g.facing=turn(g.facing,angle(p,g.history.work.p),dt*9);
         if (using) {

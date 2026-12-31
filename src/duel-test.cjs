@@ -12,9 +12,14 @@ async function main() {
   const pos = (u) => u.pos || u.p;
   const ignore = () => {};
 
-  assert.equal(windowSize, 0.25);
-  for (const offset of [-.25,0,.25]) assert.equal(decide(strike(offset)).winner,0);
-  for (const input of [null, strike(-.251), strike(.251)]) assert.equal(decide(input).winner,1);
+  assert.equal(windowSize, 0.15);
+  for (const offset of [-.15,0,.15]) assert.equal(decide(strike(offset)).winner,0);
+  for (const input of [null, strike(-.151), strike(.151)]) assert.equal(decide(input).winner,1);
+
+  for (const sign of [-1,1]) {
+    assert.equal(decide(strike(sign*.05)).reason,'正中金线');
+    assert.equal(decide(strike(sign*.051)).reason,'突刺命中');
+  }
 
   function fixture(name = 'player') {
     const level = { obstacles: [], things: [] };
@@ -121,7 +126,7 @@ async function main() {
     reload();
     charge(1,strike(),[0,145],true);
     charge(2,strike(-.32),[20,0]);
-    charge(3,strike(.15),[0,106]);
+    charge(3,strike(.10),[0,106]);
     charge(4,null,[20,0]);
     reload();
     charge(5,strike(),[0,foe().health]);

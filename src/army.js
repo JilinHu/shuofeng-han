@@ -15,6 +15,7 @@ const localLimit = townLimit*camps.length + capitalLimit;
 // Reserve independent places for the imperial escort and each town's watch.
 const auxLimit = localLimit + 60 + watchPosts.length * camps.length;
 export const allyCapacity = limit + borrowLimit + auxLimit;
+const footPace = 4.7;
 const hp = { shield: 148, spear: 110, bow: 90, horse: 165, boss: 440 };
 export function arcOfHit(yaw, angle) {
   const dot = cos(angle + pi - yaw);
@@ -138,6 +139,9 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     hits: 0,
     danger: false,
     followers: 0,
+    get marchLimit() {
+      return allies.some(a=>a.health && a.following && !mounted(a)) ? footPace : Infinity;
+    },
     alive: 0,
     regularAlive: 0,
     borrowedAlive: 0,
@@ -282,6 +286,20 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     recount();
   }
+  // Compare distance along each file's road, even around bends and during the return trip.
+  const tails = new WeakMap();
+  function roadLeft(a) {
+    const {points,index} = a.march;
+    let tail = tails.get(points);
+    if (!tail) {
+      tail = new Array(points.length).fill(0);
+      for (let i=points.length-2; i>=0; i--)
+        tail[i] = tail[i+1] + Math.sqrt(sq(points[i],points[i+1]));
+      tails.set(points,tail);
+    }
+    return tail[index] + Math.sqrt(sq(a.pos,points[index]));
+  }
+  let rearFoot = -1;
   function march(a, dt) {
     const trip = a.march,
       points = trip.points;
@@ -303,11 +321,15 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       trip.index++;
     }
     const aim = points[trip.index];
+    const escort = a.elite && rearFoot>=0;
+    const pace = !escort && mounted(a) ? 6.15 : footPace;
+    // Allow room for the three ranks, but hold riders if the infantry falls behind.
+    if (escort && mounted(a) && rearFoot-roadLeft(a)>10) return idle(a);
     if(a.enemy&&a.campaign&&trip.index===points.length-1&&sq(a.pos,aim)<7**2){idle(a);return;}
     if (trip.mission === '回銮') {
       // Keep the whole escort under orders until it assembles inside Chang'an.
       if (trip.index === points.length - 1 && sq(a.pos, aim) < 0.45 ** 2) idle(a);
-      else toPost(a, aim, mounted(a) ? 6.15 : 4.7, dt);
+      else toPost(a, aim, pace, dt);
       return;
     }
     if (trip.index === points.length - 1 && sq(a.pos, aim) < 7 ** 2) {
@@ -315,7 +337,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       return;
     }
     // Keep the local detour across frames when a rank catches on a gatepost.
-    toPost(a, aim, mounted(a) ? 6.15 : 4.7, dt, true);
+    toPost(a, aim, pace, dt, true);
   }
   const regularSlots = () => allies.length - onLoan - auxiliaries;
   function supply(a) {
@@ -1284,6 +1306,9 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       delete a.rationUntil;
       rescaleHealth(a,unitHP(a,provisions));
     }
+    rearFoot = -1;
+    for (const u of g.realm?.expedition?.group || [])
+      if (u.health && u.march && !mounted(u)) rearFoot=max(rearFoot,roadLeft(u));
     column.begin();
     searches = 0;
     indexTeam(allies,hanGrid);indexTeam(enemies,foeGrid);

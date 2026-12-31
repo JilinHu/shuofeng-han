@@ -11,7 +11,7 @@ export function createColumn(g, collide) {
     paths = [],
     job,
     budget,
-    gates;
+    gates, mixed;
   const slots = new Map();
   function reset() {
     states = new WeakMap();
@@ -19,6 +19,7 @@ export function createColumn(g, collide) {
     job = null;
   }
   function begin() {
+    mixed = Number.isFinite(g.army.marchLimit);
     const mask = g.siege?.gates.reduce((m, c) => 2 * m + Number(c.mode === 'sealed'), 0);
     if (mask !== gates) {
       reset();
@@ -194,8 +195,8 @@ export function createColumn(g, collide) {
     }
     const via = st.route?.at(-1);
     const d = via ? Math.max(gap, 5) : gap;
-    const pace = horse ? Math.min(15.5, 3.1 + d * 1.8) : Math.min(d > 15 ? 7.85 : 5.65, 2.25 + d * 1.65);
-    if (steer(a, via || a.slot, pace, via ? 0.035 : 0.34, dt, true)) st.check = 0;
+    const pace = horse && !mixed ? Math.min(15.5, 3.1 + d * 1.8) : Math.min(d > 15 ? 7.85 : 5.65, 2.25 + d * 1.65);
+    if (steer(a, via || a.slot, pace, via ? 0.035 : 0.30, dt, true)) st.check = 0;
   }
   return { begin, move, reset };
 }
