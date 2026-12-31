@@ -18,8 +18,8 @@ export function createDistrict(g, openPage, resume) {
   const name = (t) => (t.owned ? '汉' : '敌');
   const kinds = Object.keys(prices);
   const troops = (t, enemy) => (enemy ? g.enemies : A.allies).filter((u) => u.health && !u.campaign && u.march?.to === t.id);
-  const button = (id, text, off = false, red = false) =>
-    `<button data-do="${id}" ${off ? 'disabled' : ''} class="${red ? 'vermillion' : ''}">${text}</button>`;
+  const button = (id, text, off = false, red = false, price) =>
+    `<button data-do="${id}" ${price === undefined ? '' : 'data-price="' + price + '"'} ${off ? 'disabled' : ''} class="${red ? 'vermillion' : ''}">${text}</button>`;
   function march(t) {
     const choices = r.list.filter(u => u !== t && (!u.owned || r.canReinforce(t,u)));
     if (!choices.includes(r.towns[dest])) dest = choices.find(u => u.owned)?.id ?? choices[0].id;
@@ -220,30 +220,30 @@ export function createDistrict(g, openPage, resume) {
     return '医帐 · ' + state + (seconds ? '　加急余 ' + seconds + ' 秒' : '　脱战后自动疗伤');
   }
   function medical(t) {
-    const { injured, patients, seconds, paused } = r.clinic(t);
+    const { injured, patients, seconds, paused, followers, cost } = r.clinic(t);
     const who = ['许安', '王朔', '陈和', '赵济', '田适', '周慎', '冯寿'][r.list.indexOf(t)] || '随军医官';
-    const disabled = seconds || paused || !injured || r.coins < medicine.cost || !r.ready('doctor', office);
+    const disabled = seconds || paused || !injured || r.coins < cost || !r.ready('doctor', office);
     const action = seconds
       ? '已添药 · 剩余 ' + seconds + ' 秒'
       : paused
         ? '暂缓救治'
         : !injured
           ? '暂无伤兵'
-          : r.coins < medicine.cost
-            ? '钱不足'
-            : '添购药材 · ' + medicine.cost + ' 钱';
+          : r.coins < cost
+            ? '钱不足 · 需 ' + cost + ' 钱'
+            : '加快医疗 · ' + cost + ' 钱';
     return `<div class="district-layout talk">
       <div class="speaker"><span class="stamp">医</span><h2>${who}</h2><small>${label(t)} · 军医</small>
-      <p id="speech">军中备有常用药材。将军只管把伤兵带回城里，或令他们回防，我自会照料。</p>
+      <p id="speech">随军入城后便可与驻军一起疗伤，无需先下令回防。</p>
       ${button('other', office ? '市 · 购粮' : '去找行商')}${button('leave', office ? '返回军府' : '告辞')}</div>
       <div class="parchment">
         <div class="division seat"><h2>${label(t)}医帐</h2><span>${paused ? '战时停诊' : seconds ? '加急救治' : '日常诊治'}</span></div>
-        <div class="line units"><span>本城伤兵<small>${injured} 人</small></span><span>正在救治<small>${patients} 人</small></span>
+        <div class="line units"><span>驻军伤兵<small>${injured-followers} 人</small></span><span>随军伤兵<small>${followers} 人</small></span><span>正在救治<small>${patients} 人</small></span>
         <span>疗伤速度<small>${paused ? '暂停' : seconds ? '四倍' : '常速'}</small></span></div>
         <p class="note">城内及城门附近的友军脱战后自动疗伤，每 2 秒恢复 1 点生命。行军和决斗期间无法疗伤，城池遇袭时停诊。</p>
         <div class="division"><b>加急救治</b><span>本城全体伤兵 · ${medicine.duration} 秒</span></div>
-        <p>花 ${medicine.cost} 钱添购药材，疗伤速度提高至四倍。离开医帐后仍然生效。</p>
-        <div class="line" style="margin-top:14px">${button('medicine', action, disabled, true)}</div>
+        <p>首名伤兵 ${medicine.cost} 钱，每多一人加 ${medicine.extra} 钱。添药后全城疗伤速度提高至四倍，期间不再收费。</p>
+        <div class="line" style="margin-top:14px">${button('medicine', action, disabled, true, cost)}</div>
         ${seconds ? `<div class="school"><i style="width:${(100 * seconds) / medicine.duration}%"></i></div>` : ''}
       </div></div>`;
   }
@@ -411,9 +411,11 @@ export function createDistrict(g, openPage, resume) {
       case 'recruiter':
       case 'doctor':
         return transact(t, id);
-      case 'medicine':
-        reply = r.boostClinic(office) || '已花 ' + medicine.cost + ' 钱，本城疗伤速度提升至四倍';
+      case 'medicine': {
+        const before = r.coins;
+        reply = r.boostClinic(office, Number(b.dataset.price)) || '已花 ' + (before-r.coins) + ' 钱，驻军与随军疗伤速度提升至四倍';
         break;
+      }
       case 'other':
         if (office) return transact(office, dialogue.kind === 'merchant' ? 'recruiter' : 'merchant');
         return mark(r.towns[dialogue.site.id], dialogue.kind === 'merchant' ? 'recruiter' : 'merchant');

@@ -380,12 +380,6 @@ $('pause').onclick = $('minibtn').onclick = () => openPage('atlas');
 $('fps').onclick = () => openPage('controls');
 $('close').onclick = $('resume').onclick = () => pause(false);
 $('quality').onclick = qualityChange;
-$('reset').onclick = () => {
-  g.tactical = false;
-  g.portrait = false;
-  g.reset();
-  pause(false);
-};
 $('menu').onclick = (e) => {
   if (e.target === $('menu')) pause(false);
 };
@@ -458,7 +452,7 @@ function key(code, ally = null) {
   if (
     g.portrait &&
     (code.startsWith('Arrow') ||
-      ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'primary', 'alt', 'KeyE', 'KeyQ', 'KeyR'].includes(code))
+      ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'primary', 'alt', 'KeyE', 'KeyQ'].includes(code))
   ) {
     g.portrait = false;
     resetLook();
@@ -489,12 +483,6 @@ function key(code, ally = null) {
   if (code === 'Space') keys.jump = true;
   if (code === 'KeyE') g.interact();
   if (code === 'KeyQ') g.ride ? g.dismount() : g.call();
-  if (code === 'KeyR') {
-    keys.primary = keys.alt = false;
-    resetLook();
-    g.tactical = false;
-    g.reset();
-  }
   if (code === 'Home') {
     resetLook();
     g.tactical = g.portrait = false;
@@ -859,7 +847,7 @@ function inCombat() {
 function updateMenuClock() {
   const danger = g.dead || inCombat();
   clockLine.classList.toggle('danger', !!danger);
-  clockLine.textContent = '● ' + (g.dead ? '力竭回城' : g.duel.state ? '决斗中' : danger ? '交战中' : '实时') +
+  clockLine.textContent = '● ' + (g.dead ? '原地复活倒计时 '+Math.ceil(g.dead-g.time)+' 秒' : g.duel.state ? '决斗中' : danger ? '交战中' : '实时') +
     '　前' + g.history.bc + '年　生命 ' + Math.round(g.health);
 }
 function menuStep(dt) {

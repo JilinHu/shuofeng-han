@@ -82,6 +82,32 @@ async function main() {
   assert.equal(a.allies[0].health, a.allies[0].maxHP);
   console.log('OK fourfold rate across reload, expiry and health cap');
   codec.apply(old);
+  // A capital detachment joins the local garrison at another friendly post.
+  const city = r.list.find(t=>t.owned && t!==cap && r.soldiers(t).length);
+  const localGuard = r.soldiers(city)[0];
+  const squad = a.allies.slice(0,3);
+  for(const u of squad) {
+    a.toggle(u);
+    u.pos.set(city.site.x+6,0,city.site.z);
+    u.health=5;
+  }
+  localGuard.pos.set(city.site.x,0,city.site.z);
+  localGuard.health=5;
+  squad[2].pos.x+=50;
+  const quote = r.clinic(city);
+  assert.deepEqual([quote.injured,quote.followers,quote.cost],[3,2,44]);
+  assert(r.boostClinic(city,42));
+  assert.equal(r.coins,180);
+  assert.equal(r.boostClinic(city,44),'');
+  assert.equal(r.coins,136);
+  tend(2.1);
+  assert.deepEqual([localGuard,...squad].map(u=>u.health),[9,9,9,5]);
+  squad[2].pos.set(47,0,39);
+  assert.equal(r.clinic(cap).followers,1);
+  assert.equal(r.clinic(cap).cost,40);
+  assert.equal(r.clinic(city).cost,44);
+  console.log('OK visiting followers, local guard, city walls, stale prices and off-site exclusion');
+  codec.apply(old);
   const front = r.towns[0], n = doctor(front);
   g.p.set(n.x, 0, n.z + 1.8);
   assert.equal(r.closestNpc(), null, 'enemy outpost offered treatment');

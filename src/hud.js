@@ -27,7 +27,7 @@ const help = [
   ['L', '存档、读档与导出备份'],
   ['O', '操作说明与镜头设置'],
   ['Y · N', '调整年速 / 标记当前差事'],
-  ['V · R', '开关声音 / 回到长安'],
+  ['V', '开关声音'],
 ];
 function text(id, str) {
   const el = $(id);
@@ -178,7 +178,7 @@ export function createHud(g, level, town) {
       text(
         'mission',
         g.dead
-          ? '返回长安'
+          ? '原地复活　' + Math.ceil(g.dead-t) + ' 秒'
           : camp
             ? place +
               '　' +

@@ -37,6 +37,43 @@ async function main() {
     return e;
   }
 
+  check('Fallen hero stays in battle while followers fight, including across saves', (g, army, step) => {
+    const codec = createSaveData(g);
+    g.p.set(200,0,0);
+    g.health = 1;
+    const ally = army.allies.find(u=>u.health && !u.watch && !u.officer && !u.courtGeneral && !u.elite);
+    army.toggle(ally);
+    ally.pos.copy(g.p);
+    ally.pos.z -= 2;
+    const foe = opponent(g,'bow',4);
+    foe.stun = 10;
+    function arrow() {
+      army.arrows.push({target:g, shooter:foe, start:foe.pos.clone(), end:g.p.clone(),
+        at:g.time, duration:.01, commanded:false, angle:0});
+      step();
+    }
+    arrow();
+    assert(g.dead && !g.health);
+    const fallen = g.p.clone();
+    step(100);
+    assert(g.dead && ally.following && foe.health < foe.maxHP);
+    const reload = () => codec.apply(JSON.parse(codec.encode()));
+    reload();
+    step(70);
+    assert(g.dead);
+    step(12);
+    assert(!g.dead && g.health===100 && g.energy===100);
+    assert(g.p.distanceTo(fallen)<.01 && army.followers===1 && army.order==='follow');
+    assert(army.allies.some(u=>u.following && u.pos.distanceTo(g.p)<15));
+    reload();
+    arrow();
+    assert.equal(g.health,100);
+    step(122);
+    arrow();
+    assert(g.health<100);
+    assert.equal(army.followers,1);
+  });
+
   for (const enemy of [false, true]) {
     check((enemy ? 'Enemy' : 'Han') + ' archers vs shields and spearmen vs cavalry', (g, army) => {
       const attackers = enemy ? g.enemies : army.allies;

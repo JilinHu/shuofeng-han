@@ -70,7 +70,7 @@ export const officers = [
   {name:'韩安国',first:141,post:9,cost:190,kind:'shield',art:'固守',unit:'盾矛',bio:'擅守城防，近旁盾兵和矛兵作战更强。'},
 ];
 export const prices = { spear: 45, bow: 55, shield: 65, horse: 110 };
-export const medicine = { cost: 40, duration: 60 };
+export const medicine = { cost: 40, extra: 2, duration: 60 };
 import { periods as duration, cycleSeconds, specialty, nextKind, regular, rosterFor, payroll } from './muster.js';
 export { duration };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -985,11 +985,11 @@ export function createRealm(g, say) {
   }
   // Triage is based on actual position. A returning soldier can recover at
   // another friendly post, but a remote home assignment cannot heal him.
+  const clinicWalls = new Map(plans.map(c=>[c.id,c]));
   function localWound(t, u) {
     if (!u.health || u.health >= u.maxHP || u.march || u.dueling) return false;
-    return t.id === cap
-      ? Math.abs(u.pos.x) <= 20.35 && u.pos.z >= -27.9 && u.pos.z <= 24
-      : inRange(u.pos, t.site, 18);
+    const walls = clinicWalls.get(t.id);
+    return walls ? inside(walls, u.pos, 2) : inRange(u.pos, t.site, 18);
   }
   function resting(u) {
     return (
@@ -1005,24 +1005,27 @@ export function createRealm(g, say) {
   function clinic(t) {
     const paused = suspended(t);
     const seconds = Math.max(0, Math.ceil(t.herbsUntil - g.time));
-    let injured = 0,
+    let followers = 0, injured = 0,
       patients = 0;
     if (t.owned)
       for (const u of A.allies)
         if (localWound(t, u)) {
           injured++;
+          if (u.following) followers++;
           if (!paused && resting(u)) patients++;
         }
-    return { seconds, patients, injured, paused };
+    const cost = injured ? medicine.cost + (injured - 1) * medicine.extra : 0;
+    return { seconds, patients, injured, followers, cost, paused };
   }
-  function boostClinic(office) {
+  function boostClinic(office, quotedCost) {
     if (!ready('doctor', office)) return '请到本城军医跟前';
     const t = office || home(),
       state = clinic(t);
     if (state.seconds) return '本城正在加急救治';
     if (state.paused) return '城内交战，暂缓救治';
     if (!state.injured) return '本城暂无伤兵，无需添药';
-    if (!pay(medicine.cost)) return '钱不足';
+    if (quotedCost !== undefined && state.cost > quotedCost) return '伤兵增多，请核对新药费';
+    if (!pay(state.cost)) return '钱不足';
     t.herbsUntil = g.time + medicine.duration;
     return '';
   }

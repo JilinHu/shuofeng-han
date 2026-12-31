@@ -180,7 +180,9 @@ async function main() {
     assert.equal(g.kills, 0);
     if (name === 'player') {
       assert(g.dead && !g.ride);
+      const fallen = g.p.clone();
       until(() => !g.dead);
+      assert(g.p.distanceTo(fallen)<0.001);
       assert.equal(g.health, 100);
     } else {
       assert(mine()===rider&&!mine().health&&g.army.allies.includes(rider));

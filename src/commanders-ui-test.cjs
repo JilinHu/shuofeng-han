@@ -21,6 +21,9 @@ const assert = require('node:assert/strict');
     const key = (k) => p.keyboard.press(k);
     const shot = async (name) =>
       p.locator('.panel').screenshot({ path: '../outputs/' + name + '.jpg', quality: 94 });
+    await p.evaluate(()=>game.g.p.set(5,0,9));
+    await key('r');
+    assert.equal(await p.evaluate(()=>game.g.p.x),5);
     await key('m');
     assert.equal(await p.locator('#officerPins button:visible').count(), 3);
     assert.deepEqual(await p.evaluate(() => [...game.g.realm.hired].map(([name,u]) =>
@@ -29,7 +32,8 @@ const assert = require('node:assert/strict');
     await shot('opening-generals');
     for (const id of ['keys', 'controls', 'cameraPrefs', 'mapDispatch'])
       assert(!(await p.locator('#' + id).isVisible()), id);
-    for (const id of ['quality','reset','resume']) assert(await p.locator('#'+id).isVisible());
+    assert.equal(await p.locator('#reset').count(),0);
+    for (const id of ['quality','resume']) assert(await p.locator('#'+id).isVisible());
     await p.locator('[data-page="controls"]').click();
     assert.equal(await p.locator('#keys .row').count(), 21);
     assert(!(await p.locator('#atlas').isVisible()));

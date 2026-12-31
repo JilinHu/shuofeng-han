@@ -71,6 +71,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     windup: null,
     transfer: null,
     dead: 0,
+    reviveUntil: 0,
     hurt: -1,
     stun: 0,
     hit: -1,
@@ -259,6 +260,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       charging: false,
       guard: false,
       dead: 0,
+      reviveUntil: 0,
       stun: 0,
       hurt: -1,
       hit: -1,
@@ -730,7 +732,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     g.hit=g.time;g.flash='百姓受伤 · 正在避险';
   }
   function wound(e, raw = 17, ranged = false, incoming = 0, duel = false) {
-    if ((!duel && (g.parley.active || g.duel.state || g.time - g.hurt < 0.52)) || g.dead || g.transfer) return;
+    if ((!duel && (g.time < g.reviveUntil || g.parley.active || g.duel.state || g.time - g.hurt < 0.52)) || g.dead || g.transfer) return;
     const bearing = ranged ? incoming + pi : angle(p, e.pos);
     const shield = gear.kind === 'sword';
     if (!duel && g.guard && cos(bearing - g.facing) > (shield ? -0.15 : 0.04) && g.energy >= (shield ? 3 : 8)) {
@@ -752,18 +754,36 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
     g.stun = g.time + 0.22;
     if (g.health <= 0) {
       cancelSweep();
+      gear.cancel();
       g.dead = g.time + 3;
+      p.y = vy = 0;
       g.ride = false;
       g.charging = g.guard = false;
       g.attack = null;
       using = null;
-      if (dist(hp, p) < 0.4) p.addScaledVector(dir(horse.root.rotation.y + pi / 2), 1.07);
+      // Leave the fallen rider in place and move the mount clear of the body.
+      if (dist(hp, p) < 0.92) {
+        for (const side of [1, -1]) {
+          hp.copy(p).addScaledVector(dir(horse.root.rotation.y + side * pi / 2), 1.07);
+          rideCollide();
+          if (dist(hp,p) >= 0.92) break;
+        }
+      }
       chargeTimer = vx = vz = horseSpeed = sideSpeed = strideForward = strideSide = 0;
       whistle = walkHome = 0;
       g.speed = 0;
       audio.play('fall');
-      say('力竭倒地 · 三秒后返回关内', 3);
+      say('力竭倒地 · 三秒后原地复活', 3);
     }
+  }
+  function revive() {
+    // Keep the live army and its orders intact when the hero gets back up.
+    g.dead = g.stun = 0;
+    g.health = g.energy = 100;
+    g.reviveUntil = g.time + 2;
+    p.y = vy = 0;
+    tired = false;
+    say('原地复活 · 两秒内免受战场伤害', 2);
   }
   function slowHorse(factor) {
     vx *= factor;
@@ -838,7 +858,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
         horseSpeed = g.speed;
       }
     } else if (g.dead) {
-      if (t > g.dead) reset();
+      if (t >= g.dead) revive();
     } else if (g.transfer) {
       transferStep(g.transfer, dt);
     } else {
@@ -1122,6 +1142,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       const m = g.transfer;
       return {
         ...pick(g, fields),
+        reviveUntil: g.reviveUntil,
         gear: gear.snapshot(),
         gates:g.siege.snapshot(),
         pos: p.toArray(),
@@ -1158,6 +1179,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       if (
         !s ||
         !finite(s, fields) ||
+        (s.reviveUntil !== undefined && (!Number.isFinite(s.reviveUntil) || s.reviveUntil < 0 || s.reviveUntil > s.time + 2)) ||
         !gear.valid(s.gear) ||
         !g.siege.valid(s.gates) ||
         !finite(s, [
@@ -1238,6 +1260,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
       g.siege.restore(s.gates);
       cancelSweep();
       Object.assign(g, pick(s, fields), {
+        reviveUntil: s.reviveUntil ?? 0,
         ride: s.ride,
         target: null,
         guard: false,
