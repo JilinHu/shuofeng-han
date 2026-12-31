@@ -13,7 +13,8 @@ export const limit = 40;
 export const borrowLimit = 8;
 const localLimit = townLimit*camps.length + capitalLimit;
 // Reserve independent places for the imperial escort and each town's watch.
-const auxLimit = localLimit + 60 + watchPosts.length * camps.length;
+// Leave space for a mobile army alongside full garrisons.
+const auxLimit = 2 * localLimit + 60 + watchPosts.length * camps.length;
 export const allyCapacity = limit + borrowLimit + auxLimit;
 const footPace = 4.7;
 const hp = { shield: 148, spear: 110, bow: 90, horse: 165, boss: 440 };
@@ -245,13 +246,10 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   function enlist(kind, home, options = {}) {
     if(!options.campaign&&!options.elite&&!options.watch&&g.realm){
       const t=g.realm.towns[options.base??'capital'];
-      if(!t?.owned||!g.realm.strength(t).room)return null;
+      if(!t?.owned||(!options.following && !g.realm.strength(t).room))return null;
     }
     if (
       auxiliaries >= auxLimit ||
-      (!options.elite &&
-        !options.watch && !options.campaign &&
-        auxiliaries - allies.filter((u) => u.watch || u.elite || u.campaign).length >= localLimit) ||
       !Object.hasOwn(trainingTimes, kind)
     )
       return null;
@@ -550,7 +548,11 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     if (a.march) g.realm?.cancel(a);
     a.fieldPost = null;
-    a.following = !a.following;
+    if (a.following) standDown(a);
+    else {
+      delete a.reserve;
+      a.following = true;
+    }
     a.target = null;
     army.selected = null;
     if (a.following) {
@@ -580,11 +582,20 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     army.regularAlive = core;
     if (!k) army.order = 'hold';
   }
+  function standDown(a) {
+    if (!a.following) return;
+    if (!a.borrowed && g.realm) {
+      const t = g.realm.towns[a.base ?? 'capital'];
+      if (!t.owned || !g.realm.strength(t).room) a.reserve = true;
+      else station(a,t.site,true);
+    }
+    a.following = false;
+  }
   function regroup() {
     column.reset();
     for (const a of allies) {
       if (!a.health || a.march || a.campaign || a.fieldPost || a.watch || a.elite) continue;
-      a.following = false;
+      standDown(a);
       a.target = a.lock = null;
       a.stun = a.cool = a.retreat = 0;
       a.pos.copy(a.home);
@@ -669,7 +680,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     if (n === 3) {
       for (const a of allies) {
-        a.following = false;
+        standDown(a);
         a.target = null;
       }
       focus = null;

@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await p.goto(pathToFileURL(path.resolve('test.html')).href);
   await p.waitForFunction(()=>window.game&&document.querySelector('#sleep').hidden);
   await p.evaluate(()=>{
-    const {g}=game;g.history.step(22*288);g.history.setRate(0);
+    const {g}=game;g.history.step(22*g.history.snapshot().secondsPerYear);g.history.setRate(0);
     g.time+=.3;g.realm.step();
     for(let i=0;i<290;i++){g.time+=.05;g.army.step(.05);g.realm.step()}
   });

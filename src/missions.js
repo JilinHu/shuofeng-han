@@ -349,7 +349,6 @@ export function createField(g, h, things, notify, complete) {
     h.revision++;
   }
   function settle() {
-    if(g.realm.strength(g.realm.towns.capital).room<3)return false;
     const recruits = [];
     for (const [i, kind] of ['spear', 'shield', 'bow'].entries()) {
       const u = g.army.enlist(kind, V(), { base: 'capital', following: true });

@@ -154,7 +154,7 @@ export const episodes = [
     [],
   ],
 ].map(([bc, reward, title, fact, voice, steps]) => ({ bc, reward, title, fact, voice, steps }));
-export const secondsPerYear = 288;
+export const secondsPerYear = 432;
 export const speeds = [0.5, 1, 4, 12, 0];
 // Earlier campaigns stored elapsed seconds against a 24-second year.
 const savedYearLength = (d) => (d.secondsPerYear === undefined ? 24 : d.secondsPerYear);
@@ -400,7 +400,7 @@ export function createHistory(g, notify = () => {}, things = []) {
     const count = (n) => Number.isSafeInteger(n) && n >= 0;
     const time = (s) => Number.isFinite(s) && s >= 0;
     if (!d || !count(d.bc) || d.bc > 141 || d.bc < 87 || !speeds.includes(d.rate)) return false;
-    if (d.secondsPerYear !== undefined && ![72,secondsPerYear].includes(d.secondsPerYear)) return false;
+    if (d.secondsPerYear !== undefined && ![72,288,secondsPerYear].includes(d.secondsPerYear)) return false;
     if (!time(d.elapsed) || d.elapsed >= savedYearLength(d) || !time(d.probe) || !time(d.nextAid)) return false;
     if (!count(d.killsAtStart) || !(d.station === null || landmarks.some((s) => s.id === d.station)))
       return false;

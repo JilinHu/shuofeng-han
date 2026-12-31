@@ -217,7 +217,7 @@ async function main() {
     a.orderTroops(1);
     recruit(39);
     assert.equal(contracts().length, 39);
-    assert(r.recruit('spear'));
+    assert.equal(r.strength(city).room,1);
     step(1);
     assert.equal(a.followers, 1, 'new recruits were automatically enlisted in the current expedition');
     assert.equal(a.order, 'charge');

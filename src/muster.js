@@ -1,4 +1,4 @@
-// Strength is charged to the home roster even while troops follow the player.
+// Followers draw wages but release their places in the garrison.
 // Reinforcements reserve space at the destination until they arrive or turn back.
 export const kinds = ['spear', 'bow', 'shield', 'horse'];
 export const periods = { spear: 60, bow: 90, shield: 120, horse: 240 };
@@ -24,7 +24,7 @@ export function rosterFor(t, army, enemies) {
     waiting = 0,
     absentBoss = false;
   for (const u of t.owned ? army.allies : enemies) {
-    if (!regular(u) || u.reserve) continue;
+    if (!regular(u) || u.following || (u.reserve && u.march?.to !== t.id)) continue;
     const local = (u.enemy ? u.camp : (u.base ?? 'capital')) === t.id;
     if (!u.health) {
       if (local && u.enemy && u.kind==='boss') absentBoss=true;

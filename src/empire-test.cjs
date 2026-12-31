@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {Scene}=require('three');
 (async()=>{
+ const {secondsPerYear}=await import('./chronicle.js');
  const {createBattle}=await import('./battle.js');
  const {createSaveData}=await import('./save.js');
  const {roads,bounds}=await import('./terrain.js');
@@ -29,7 +30,7 @@ const {Scene}=require('three');
  console.log('OK geography, equal drills, migration');
  {
    const {g,codec}=make();
-   g.history.step((141-129)*288);
+   g.history.step((141-129)*secondsPerYear);
    g.realm.step();
    const campaign=g.realm.campaigns;
    const original=JSON.parse(codec.encode());
@@ -50,7 +51,7 @@ const {Scene}=require('three');
  }
  {
    const {g,codec}=make(),r=g.realm;
-   g.history.step(20*288);
+   g.history.step(20*secondsPerYear);
    g.history.setRate(0);
    r.step();
    const col=r.campaigns.active()[0], town=r.towns[col.foe];
@@ -74,7 +75,7 @@ const {Scene}=require('three');
  }
  for(const year of [129,121,119]){
    const {g,codec}=make();
-   g.history.step((141-year)*288);
+   g.history.step((141-year)*secondsPerYear);
    g.history.setRate(0);
    g.realm.step();
    const stats=g.realm.campaigns;

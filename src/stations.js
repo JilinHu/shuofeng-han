@@ -1,7 +1,7 @@
 import { V } from './land.js';
 import { capital, camps } from './world.js';
 
-// A post stays reserved while its owner follows the player or is on the road.
+// Followers release their posts. Returning soldiers are assigned a free position.
 // Keep the inner drill yard and the nine soldiers at the north gate free for
 // replacements from the capital's own training queue.
 const plans = new Map();
@@ -33,7 +33,7 @@ export function findPost(site, kind, team, collide, unit = null, preferred = nul
   const clear = (p) => {
     if (collide(p, cavalry ? 0.78 : 0.54, true)) return false;
     for (const other of team) {
-      if (other === unit || other.patrol || (!other.health && !other.watch && other.kind!=='boss')) continue;
+      if (other === unit || other.following || other.reserve || other.patrol || (!other.health && !other.watch && other.kind!=='boss')) continue;
       const dx = Math.abs(other.home.x - p.x),
         dz = Math.abs(other.home.z - p.z);
       if (dx > 2 || dz > 2.45) continue;

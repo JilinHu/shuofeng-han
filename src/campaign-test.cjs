@@ -55,14 +55,19 @@ async function main() {
   });
 
   check('Slower years and legacy calendar progress', ({ h, g }) => {
-    assert.equal(secondsPerYear, 288);
-    h.step(144);
+    assert.equal(secondsPerYear, 432);
+    h.step(secondsPerYear/2);
     near(h.progress, 0.5);
     h.setRate(0.5);
-    h.step(144);
+    h.step(secondsPerYear/2);
     near(h.progress, 0.75);
     const codec = createSaveData(g);
     const legacy = JSON.parse(codec.encode());
+    legacy.history.secondsPerYear=288;
+    legacy.history.elapsed=216;
+    codec.apply(legacy);
+    near(h.progress,0.75);
+    assert.equal(h.rate,0.5);
     delete legacy.history.secondsPerYear;
     legacy.history.elapsed = 18;
     legacy.history.rate = 0;
@@ -72,7 +77,7 @@ async function main() {
     near(h.progress, 0.75);
     h.setRate(0.5);
     codec.apply(JSON.parse(codec.encode()));
-    h.step(144);
+    h.step(secondsPerYear/2);
     assert.equal(h.bc, 140);
     near(h.progress, 0);
   });
