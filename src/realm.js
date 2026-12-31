@@ -703,12 +703,13 @@ export function createRealm(g, say) {
     const periods = 1 + Math.floor((g.time + 1e-8 - r.payAt) / cycleSeconds);
     r.payAt += periods * cycleSeconds;
     const { men, amount } = payroll(A);
-    if (!amount) return;
+    const salary = periods * g.court.salary;
+    r.coins += salary;
     const due = periods * amount,
       paid = Math.min(due, r.coins);
     r.coins -= paid;
     report(
-      '军饷 · ' +
+      g.court.rank + '俸禄 +' + salary + ' 钱 · 军饷 ' +
         men +
         ' 人实付 ' +
         paid +
@@ -955,7 +956,9 @@ export function createRealm(g, say) {
     }
   }
 
-  function ready(type) {
+  function ready(type, office) {
+    // District transactions target the selected town. Recheck ownership when paying.
+    if (office) return !g.dead && !g.transfer && towns[office.id] === office && office.owned;
     const n = r.npc;
     return (
       !!n &&
@@ -972,8 +975,8 @@ export function createRealm(g, say) {
     r.coins -= price;
     return true;
   }
-  function buy(count = 1) {
-    if (!ready('merchant')) return '请到市贾跟前购买';
+  function buy(count = 1, office) {
+    if (!ready('merchant', office)) return '请到市贾跟前购买';
     if (![1, 3].includes(count) || r.food + count > 12) return '粮袋最多装十二份';
     if (!pay(24 * count)) return '钱不足';
     r.food += count;
@@ -1011,9 +1014,9 @@ export function createRealm(g, say) {
         }
     return { seconds, patients, injured, paused };
   }
-  function boostClinic() {
-    if (!ready('doctor')) return '请到本城军医跟前';
-    const t = home(),
+  function boostClinic(office) {
+    if (!ready('doctor', office)) return '请到本城军医跟前';
+    const t = office || home(),
       state = clinic(t);
     if (state.seconds) return '本城正在加急救治';
     if (state.paused) return '城内交战，暂缓救治';
@@ -1042,12 +1045,13 @@ export function createRealm(g, say) {
     say('分发军粮 · ' + soldiers.length + ' 名伤兵得到救治');
     return '';
   }
-  function recruit(kind) {
-    if (!ready('recruiter') || !Object.hasOwn(prices, kind)) return '请到当地军吏跟前';
-    if(home().id!==cap && kind!==specialty(home().id)) return '本城只招募'+kindName[home().training];
-    if (!strength(home()).room) return '本城已满编';
+  function recruit(kind, office) {
+    if (!ready('recruiter', office) || !Object.hasOwn(prices, kind)) return '请到当地军吏跟前';
+    const town = office || home();
+    if (town.id !== cap && kind !== specialty(town.id)) return '本城只招募' + kindName[town.training];
+    if (!strength(town).room) return '本城已满编';
     if (r.coins < prices[kind]) return '钱不足';
-    const u = birth(home(), kind, { contract: true });
+    const u = birth(town, kind, { contract: true });
     if (!u) return '编制已满';
     pay(prices[kind]);
     return '';
@@ -1109,14 +1113,14 @@ export function createRealm(g, say) {
   function eligible(o) {
     return roster().includes(o) && !r.hired.has(o.name) && patient(o.name)?.health!==0;
   }
-  function hire(name) {
+  function hire(name, office) {
     const o = officers.find((e) => e.name === name);
-    if (!ready('recruiter')) return '请到当地军吏跟前';
+    if (!ready('recruiter', office)) return '请到当地军吏跟前';
     const court=patient(name);
     if(court&&!court.health)return name+'正在长安休养 · '+careTime(court);
     if (!o || !eligible(o)) return '本年无法延请此将';
     if (r.coins < o.cost) return '钱不足';
-    const u = birth(home(), o.kind, { officer: true, commander: o.name, following: true });
+    const u = birth(office || home(), o.kind, { officer: true, commander: o.name, following: true });
     if (!u) return '编制已满';
     pay(o.cost);
     if(court?.courtGeneral)A.retire(court);
@@ -1241,9 +1245,9 @@ export function createRealm(g, say) {
       (site && towns[site.id] && !towns[site.id].owned ? towns[site.id] : null) || list.find((t) => !t.owned)
     );
   }
-  function launch(id) {
+  function launch(id, delivered = false) {
     const t = towns[id];
-    if (r.expedition || !t || t.owned || g.history.ended || !g.court.canAttend()) return false;
+    if (r.expedition || !t || t.owned || g.history.ended || (!delivered && !g.court.canAttend())) return false;
     const group = [
       'horse',
       'shield',

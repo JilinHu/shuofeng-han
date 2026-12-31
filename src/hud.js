@@ -128,12 +128,13 @@ export function createHud(g, level, town) {
             : '差事已毕 · 功 ' + h.merit + '　查看行记',
       );
       text('repute', c.rank + '　声望 ' + c.prestige);
-      text('gateAccess', c.canAttend() ? '上朝' : '阅奏');
+      text('gateAccess', c.canAttend() ? '上朝' : '驿奏');
       const realm = g.realm;
       text('landCount', '军府 ' + realm.list.filter((x) => x.owned).length + '/' + realm.list.length);
       text('purse', realm.coins + ' 钱');
       text('food', '粮 ' + realm.food);
       const edicts = [];
+      if (c.pending) edicts.push('驿奏 ' + c.eta() + '秒');
       if (realm.expedition?.returning) edicts.push('御驾回銮 · 长安');
       else if (c.remaining('imperial')) edicts.push('亲征 ' + c.remaining('imperial') + '秒');
       if (c.remaining('loan')) edicts.push('援军 ' + army.borrowedAlive + '人 ' + c.remaining('loan') + '秒');

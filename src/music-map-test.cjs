@@ -13,9 +13,14 @@ const path = require('node:path');
     p.on('pageerror', e => errors.push(e.message));
     await p.addInitScript(() => {
       window.musicLoops = [];
+      const wire = GainNode.prototype.connect;
+      GainNode.prototype.connect = function (target, ...args) {
+        this.outputNode = target;
+        return wire.call(this, target, ...args);
+      };
       const connect = AudioBufferSourceNode.prototype.connect;
       AudioBufferSourceNode.prototype.connect = function (target,...args) {
-        if (this.loop && this.buffer?.duration > 30) musicLoops.push(target.gain);
+        if (this.loop && this.buffer?.duration > 30) { musicLoops.push(target.gain); window.musicBus = target.outputNode.gain; }
         return connect.call(this,target,...args);
       };
     });
@@ -44,6 +49,45 @@ const path = require('node:path');
     await p.click('#mapMore');
     await p.click('#allChina');
     assert.equal(await p.locator('#scaleReadout').innerText(),'1.0×');
+    assert(await p.evaluate(() => musicBus.value > .35));
+    await p.keyboard.press('b');
+    const action = id => p.locator('[data-do="' + id + '"]').click();
+    const town = await p.evaluate(() => {
+      const {g} = game, r = g.realm;
+      const t = r.list.find(t => t.owned && t.id !== 'capital' && r.strength(t).room && r.soldiers(t).length);
+      r.coins = 1000;
+      r.food = 1;
+      g.waypoint = {name:'旧路标',x:100,z:10};
+      r.soldiers(t)[0].health = 10;
+      return {id:t.id, kind:t.training, count:r.soldiers(t).length};
+    });
+    await action('site-' + town.id);
+    await action('merchant');
+    await action('buy-1');
+    assert.deepEqual(await p.evaluate(() => [game.g.realm.food, game.g.realm.coins,game.g.waypoint.name]), [2,976,'旧路标']);
+    await action('other');
+    await action('recruit-' + town.kind);
+    assert.equal(await p.evaluate(id => game.g.realm.soldiers(game.g.realm.towns[id]).length, town.id), town.count+1);
+    await action('leave');
+    await action('doctor');
+    await action('medicine');
+    assert(await p.evaluate(id => game.g.realm.clinic(game.g.realm.towns[id]).seconds > 0 && musicBus.value > .35, town.id));
+    await action('leave');
+    assert(await p.locator('[data-do="site-' + town.id + '"].chosen').isVisible());
+    await p.keyboard.press('g');
+    await p.waitForFunction(() => musicBus.value < .01);
+    await p.evaluate(() => {
+      const {g} = game;
+      g.p.set(400,0,5);
+      g.kills = g.playerKills = 10;
+    });
+    await p.locator('[data-petition="drill"]').click();
+    await p.locator('#submitEdict').click();
+    assert.match(await p.locator('#courtCost').innerText(), /已扣 4/);
+    assert.match(await p.locator('#courtLog').innerText(), /驿使在途/);
+    await p.keyboard.press('m');
+    await p.waitForFunction(() => musicBus.value > .35);
+    console.log('OK district services, music continuity and remote court');
     await p.setViewportSize({width:390,height:844});
     await p.waitForFunction(() => document.querySelector('#atlas').width === 1560);
     assert((await map.boundingBox()).width < 390);

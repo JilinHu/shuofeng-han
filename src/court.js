@@ -1,4 +1,4 @@
-import { camps, siteName } from './world.js';
+import { camps, capital, siteName } from './world.js';
 
 // Court decisions affect the field simulation. The campaign clock can stop independently,
 // so an audience, army drill, and the duration of each grant use active play seconds.
@@ -45,12 +45,12 @@ export const proposals = [
   },
 ];
 const grades = [
-  [100, '校尉'],
-  [60, '军候'],
-  [30, '屯长'],
-  [12, '什长'],
-  [5, '伍长'],
-  [0, '新卒'],
+  [100, '校尉', 60],
+  [60, '军候', 40],
+  [30, '屯长', 25],
+  [12, '什长', 15],
+  [5, '伍长', 10],
+  [0, '新卒', 5],
 ];
 export function createCourt(g, notify = () => {}) {
   const ends = { drill: 0, loan: 0, provisions: 0, imperial: 0 };
@@ -59,6 +59,10 @@ export function createCourt(g, notify = () => {}) {
     earned: 0,
     rank: '新卒',
     cooldown: 0,
+    pending: null,
+    distance: () => Math.round(Math.hypot(g.p.x - capital.x, g.p.z - capital.z)),
+    delay: () => canAttend() ? 0 : Math.max(1, Math.ceil(c.distance() / 20)),
+    eta: () => c.pending ? Math.max(0, Math.ceil(c.pending.due - g.time)) : 0,
     log: [],
     commander: '',
     step,
@@ -81,7 +85,7 @@ export function createCourt(g, notify = () => {}) {
     const direct = g.playerKills || 0;
     c.earned = direct * 5 + Math.max(0, g.kills - direct) + g.history.merit * 4;
     c.prestige = Math.max(0, c.earned - spent);
-    c.rank = grades.find(([n]) => c.earned >= n)[1];
+    [, c.rank, c.salary] = grades.find(([n]) => c.earned >= n);
     c.threshold = grades.filter(([n]) => c.earned < n).at(-1)?.[0] || 0;
   }
   function canAttend() {
@@ -130,15 +134,16 @@ export function createCourt(g, notify = () => {}) {
   function denial(id, group = 0) {
     const item = proposals.find((p) => p.id === id);
     if (!item || (id === 'loan' && (!Number.isInteger(group) || !officers()[group]))) return '请先择定军务';
-    if (!canAttend()) return '请回长安后再上朝';
+    if (g.dead || g.transfer) return '此时无法上奏';
+    if (c.pending) return '奏章递送中 · 余 ' + c.eta() + ' 秒';
     if (id === 'imperial' && g.history.ended) return '武帝在位时期已结束';
     if (id === 'imperial' && g.realm?.expedition)
       return g.realm.expedition.returning ? '御驾正在回銮' : '御驾已出征';
-    if (id === 'imperial' && !remaining(id) && !g.realm?.chooseTarget()) return '六地均已归汉';
+    if (id === 'imperial' && !remaining(id) && !g.realm?.chooseTarget()) return '各地均已归汉';
     if (remaining(id)) return '此诏尚在执行';
     const need = cost(id, group);
     if (need > c.prestige) return '尚缺 ' + (need - c.prestige) + ' 点声望';
-    if (g.time < c.cooldown) return '距下次上朝 ' + Math.ceil(c.cooldown - g.time) + ' 秒';
+    if (g.time < c.cooldown) return '距下次上奏 ' + Math.ceil(c.cooldown - g.time) + ' 秒';
     return '';
   }
   // Rebuild display text from the original grant year and approved contingent.
@@ -154,37 +159,48 @@ export function createCourt(g, notify = () => {}) {
     refresh();
     const reason = denial(id, group);
     if (reason) return { ok: false, reason };
-    const item = proposals.find((p) => p.id === id);
-    let selected = null,
-      size = 0;
-    if (id === 'loan') {
-      const unit = officers()[group];
-      size = g.army.borrow(unit.kinds, unit.commander);
-      if (!size) return { ok: false, reason: '已有援军在外' };
-      c.commander = unit.commander;
-      selected = group;
-    }
-    if (id === 'imperial') {
-      const target =
-        g.realm.towns[group] && !g.realm.towns[group].owned ? g.realm.towns[group] : g.realm.chooseTarget();
-      if (!target || !g.realm.launch(target.id)) return { ok: false, reason: '暂无可征之地' };
-      selected = target.id;
-    }
-    ends[id] = g.time + item.seconds;
-    c.cooldown = g.time + 24;
-    apply();
-    // Charge only after the detachment or policy was actually granted.
+    const target = id === 'imperial' && g.realm.towns[group];
+    const selected = id === 'imperial'
+      ? (target && !target.owned ? target : g.realm.chooseTarget()).id
+      : id === 'loan' ? group : null;
+    const delay = c.delay();
+    const size = id === 'loan' ? officers()[group].kinds.length : 0;
     const entry = grant(g.history.bc, id, selected, size, cost(id, group));
+    if (!delay) {
+      const failure = enact(entry);
+      if (failure) return { ok: false, reason: failure };
+    }
+    // One ledger entry per accepted request. Delivery never charges a second time.
     spent += entry.cost;
-    refresh();
     c.log.push(entry);
-    notify('诏令已下 · ' + entry.title + '　声望 −' + entry.cost, 2.7);
+    c.cooldown = g.time + 24;
+    if (delay) {
+      ends[id] = 0;
+      c.pending = { due: g.time + delay };
+    }
+    refresh();
+    notify((delay ? '奏章已发 · ' : '诏令已下 · ') + entry.title + '　声望 −' + entry.cost, 2.7);
     return { ok: true, entry };
+  }
+  function enact(entry, delivered = false) {
+    const { id, group, bc } = entry;
+    if (id === 'loan') {
+      const unit = officers(bc)[group];
+      const size = g.army.borrow(unit.kinds, unit.commander);
+      if (!size) return '已有援军在外';
+      entry.size = size;
+      c.commander = unit.commander;
+    }
+    if (id === 'imperial' && !g.realm.launch(group, delivered)) return '亲征条件已变，未出兵';
+    ends[id] = g.time + proposals.find(p => p.id === id).seconds;
+    apply();
+    return '';
   }
   function snapshot() {
     return {
       ends: { ...ends },
       cooldown: c.cooldown,
+      pending: c.pending && { due: c.pending.due },
       applied,
       log: c.log.map(({ bc, id, group, size, cost }) => ({ bc, id, group, size, cost })),
     };
@@ -213,12 +229,18 @@ export function createCourt(g, notify = () => {}) {
         } else if (e.group !== null) return false;
       }
     }
+    if (d.pending != null) {
+      const last = d.log.at(-1);
+      if (!time(d.pending.due) || !last?.cost || d.ends?.[last.id] ||
+          d.pending.due < d.cooldown - 24 || d.pending.due > d.cooldown + 60) return false;
+    }
     return proposals.every(({ id }) => time(d.ends?.[id]) && (!d.ends[id] || grants.has(id)));
   }
   function restore(d) {
     if (!validateSave(d)) throw new Error('朝廷诏令记录不完整');
     for (const { id } of proposals) ends[id] = d.ends[id];
     c.cooldown = d.cooldown;
+    c.pending = d.pending ? { due: d.pending.due } : null;
     c.log.length = 0;
     c.commander = '';
     spent = 0;
@@ -238,6 +260,12 @@ export function createCourt(g, notify = () => {}) {
     if (observed !== g.kills + g.history.merit) {
       observed = g.kills + g.history.merit;
       refresh();
+    }
+    if (c.pending && g.time >= c.pending.due) {
+      const entry = c.log.at(-1);
+      c.pending = null;
+      const failure = enact(entry, true);
+      notify(failure || '诏令已下 · ' + entry.title, 3);
     }
     if (ends.imperial) {
       const ex = g.realm?.expedition;

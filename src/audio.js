@@ -1,7 +1,7 @@
 import march from './march.m4a';
 import combat from './combat.m4a';
 
-// Both loops share the effects bus so pause and mute apply during a transition.
+// Crossfade independently of ambient and movement effects.
 function score(ctx, gain) {
   let fighting = false, release = 0;
   const tracks = [march, combat].map((bytes, i) => {
@@ -31,7 +31,7 @@ function score(ctx, gain) {
 
 // Synthesized ambience and short Foley sounds. Created only on a user gesture.
 export function createAudio() {
-  let ctx, mix, noise, wind, sand, music;
+  let ctx, mix, soundtrack, noise, wind, sand, music;
   let active = false,
     silent = false,
     elapsed = 0,
@@ -40,10 +40,10 @@ export function createAudio() {
     next = 0;
   const rand = Math.random,
     chase = (param, x) => param.setTargetAtTime(x, ctx.currentTime, 0.075);
-  function gain(value) {
+  function gain(value, output = mix) {
     const g = ctx.createGain();
     g.gain.value = value;
-    g.connect(mix);
+    g.connect(output);
     return g;
   }
   function filtered(f, q) {
@@ -74,7 +74,18 @@ export function createAudio() {
     for (let i = 0; i < samples.length; i++) samples[i] = rand() * 2 - 1;
     wind = bed(310, 0.75);
     sand = bed(1620, 0.56);
-    music = score(ctx, gain);
+    soundtrack = gain(0, ctx.destination);
+    music = score(ctx, value => gain(value, soundtrack));
+    document.addEventListener('visibilitychange', syncMusic);
+  }
+  let keepMusic = true;
+  function syncMusic() {
+    chase(soundtrack.gain, active && keepMusic && !document.hidden ? 0.37 : 0);
+  }
+  function menuMusic(on) {
+    if (on === keepMusic) return;
+    keepMusic = on;
+    if (ctx) syncMusic();
   }
   function enable(on = true) {
     active = !!on;
@@ -89,6 +100,7 @@ export function createAudio() {
     }
     if (!ctx) return;
     if (active && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    syncMusic();
     chase(mix.gain, active && !silent ? 0.37 : 0);
   }
   function voice(a, b, length, vol, delay = 0, type = 'sine', attack = 0.009) {
@@ -248,8 +260,8 @@ export function createAudio() {
       silent = paused;
       chase(mix.gain, silent ? 0 : 0.37);
     }
+    if (keepMusic && dt > 0) music(dt, danger);
     if (silent) return;
-    music(dt, danger);
     elapsed += dt;
     speed = Math.abs(speed);
     if (elapsed >= next) {
@@ -286,5 +298,5 @@ export function createAudio() {
       stride++;
     }
   }
-  return { enable, play, update };
+  return { enable, play, update, menuMusic };
 }

@@ -10,7 +10,8 @@ export function createDistrict(g, openPage, resume) {
     general = '',
     post = null,
     n = 3,
-    dialogue = false,
+    dialogue = null,
+    office = null,
     reply = '';
   const label = r.label;
   const title = label;
@@ -130,7 +131,7 @@ export function createDistrict(g, openPage, resume) {
         ? drill(t) +
           march(t) +
           `
-     <div class="division"><b>城内寻人</b><span>标记后步行至摊前，按 E 交谈</span></div>
+     <div class="division"><b>城内事务</b><span>直接办理 · ${label(t)}</span></div>
      <div class="line">${button('merchant', '市 · 购粮')}${button('recruiter', '募 · 招贤')}${button('doctor', '医 · 疗伤')}${button('follow', '本地驻军随行')}</div>
      <p class="note" id="clinicReport">${clinicReport(t)}</p>`
         : `<div class="division"><b>夺取营地</b><span>占领 ${Math.round(t.progress * 100)}%</span></div>
@@ -220,8 +221,8 @@ export function createDistrict(g, openPage, resume) {
   }
   function medical(t) {
     const { injured, patients, seconds, paused } = r.clinic(t);
-    const who = ['许安', '王朔', '陈和', '赵济', '田适', '周慎', '冯寿'][r.list.indexOf(t)];
-    const disabled = seconds || paused || !injured || r.coins < medicine.cost || !r.ready('doctor');
+    const who = ['许安', '王朔', '陈和', '赵济', '田适', '周慎', '冯寿'][r.list.indexOf(t)] || '随军医官';
+    const disabled = seconds || paused || !injured || r.coins < medicine.cost || !r.ready('doctor', office);
     const action = seconds
       ? '已添药 · 剩余 ' + seconds + ' 秒'
       : paused
@@ -234,7 +235,7 @@ export function createDistrict(g, openPage, resume) {
     return `<div class="district-layout talk">
       <div class="speaker"><span class="stamp">医</span><h2>${who}</h2><small>${label(t)} · 军医</small>
       <p id="speech">军中备有常用药材。将军只管把伤兵带回城里，或令他们回防，我自会照料。</p>
-      ${button('other', '去找行商')}${button('leave', '告辞')}</div>
+      ${button('other', office ? '市 · 购粮' : '去找行商')}${button('leave', office ? '返回军府' : '告辞')}</div>
       <div class="parchment">
         <div class="division seat"><h2>${label(t)}医帐</h2><span>${paused ? '战时停诊' : seconds ? '加急救治' : '日常诊治'}</span></div>
         <div class="line units"><span>本城伤兵<small>${injured} 人</small></span><span>正在救治<small>${patients} 人</small></span>
@@ -247,7 +248,7 @@ export function createDistrict(g, openPage, resume) {
       </div></div>`;
   }
   function shop() {
-    const npc = r.npc,
+    const npc = dialogue,
       market = npc.kind === 'merchant',
       town = r.towns[npc.site.id];
     if (npc.kind === 'doctor') return medical(town);
@@ -256,7 +257,7 @@ export function createDistrict(g, openPage, resume) {
       words = people[market ? 2 : 3];
     return `<div class="district-layout talk">
       <div class="speaker"><span class="stamp">${market ? '市' : '募'}</span><h2>${who}</h2><small>${label(town)} · ${npc.name}</small>
-      <p id="speech">${words}</p>${button('ask', market ? '打听附近军情' : '请教如何用兵')}${button('other', market ? '去找军吏' : '去找行商')}${button('leave', '告辞')}</div>
+      <p id="speech">${words}</p>${button('ask', market ? '打听附近军情' : '请教如何用兵')}${button('other', office ? (market ? '募 · 招贤' : '市 · 购粮') : (market ? '去找军吏' : '去找行商'))}${button('leave', office ? '返回军府' : '告辞')}</div>
       <div class="parchment">${
         market
           ? `
@@ -284,7 +285,7 @@ export function createDistrict(g, openPage, resume) {
     const pay = r.wages();
     const countdown = Math.floor(pay.remaining / 60) + ' 分 ' + String(pay.remaining % 60).padStart(2, '0') + ' 秒';
     const html =
-      `<div class="district-top"><b>${dialogue ? '城中访谈' : '郡国军府'}</b><span>${g.history.era} · 前${g.history.bc}年</span><span id="wages" class="${r.coins < pay.amount ? 'short' : ''}">军饷 ${pay.amount} 钱 · ${countdown}后扣</span><strong>${r.coins} 钱</strong><span>军粮 ${r.food} 份</span></div>
+      `<div class="district-top"><b>${office ? '城内事务' : dialogue ? '城中访谈' : '郡国军府'}</b><span>${g.history.era} · 前${g.history.bc}年</span><span id="wages" class="${r.coins + g.court.salary < pay.amount ? 'short' : ''}">俸禄 +${g.court.salary}　军饷 −${pay.amount} 钱 · ${countdown}后结算</span><strong>${r.coins} 钱</strong><span>军粮 ${r.food} 份</span></div>
     <div role="status" id="reply" ${reply ? '' : 'hidden'}>${reply}</div>` + (dialogue ? shop() : report());
     if (live && html === lastMarkup) return;
     const focused = root.contains(document.activeElement) && document.activeElement;
@@ -310,16 +311,31 @@ export function createDistrict(g, openPage, resume) {
       next?.focus({ preventScroll: true });
     }
   }
-  function live() {
-    if (dialogue && (!r.npc || !r.ready(r.npc.kind))) {
-      dialogue = false;
-      reply = '已离开交谈地点';
+  function available() {
+    if (!dialogue || (r.ready(dialogue.kind, office) && (office || dialogue === r.npc))) return true;
+    reply = office ? (office.owned ? '此时无法办理城内事务' : '城池已失守，无法继续办理') : '已离开交谈地点';
+    office = dialogue = null;
+    return false;
+  }
+  function transact(t, kind) {
+    office = t;
+    dialogue = r.npcs.find(n => n.site.id === t.id && n.kind === kind);
+    if (!dialogue) {
+      office = null;
+      reply = '该城暂无此项事务';
     }
+    available();
+    root.closest('.panel').scrollTop = 0;
+    refresh();
+  }
+  function live() {
+    available();
     if (CSS.supports('selector(select:open)') && root.querySelector('select:open')) return;
     refresh(true);
   }
   function render(talk) {
-    dialogue = talk && r.npc && r.ready(r.npc.kind);
+    office = null;
+    dialogue = talk && r.npc && r.ready(r.npc.kind) ? r.npc : null;
     if (!dialogue && r.location()) current = r.location().id;
     post = null;
     general = '';
@@ -362,6 +378,7 @@ export function createDistrict(g, openPage, resume) {
     const [id, arg] = b.dataset.do.split('-'),
       t = r.towns[current];
     reply = '';
+    if (!available()) return refresh();
     switch (id) {
       case 'site':
         current = parseId(arg);
@@ -390,45 +407,49 @@ export function createDistrict(g, openPage, resume) {
       case 'merchant':
       case 'recruiter':
       case 'doctor':
-        return mark(t, id);
+        return transact(t, id);
       case 'medicine':
-        reply = r.boostClinic() || '已花 ' + medicine.cost + ' 钱，本城疗伤速度提升至四倍';
+        reply = r.boostClinic(office) || '已花 ' + medicine.cost + ' 钱，本城疗伤速度提升至四倍';
         break;
       case 'other':
-        return mark(r.towns[r.npc.site.id], r.npc.kind === 'merchant' ? 'recruiter' : 'merchant');
+        if (office) return transact(office, dialogue.kind === 'merchant' ? 'recruiter' : 'merchant');
+        return mark(r.towns[dialogue.site.id], dialogue.kind === 'merchant' ? 'recruiter' : 'merchant');
       case 'leave':
-        return resume();
+        if (!office) return resume();
+        office = dialogue = null;
+        break;
       case 'ask': {
+        const origin = office?.site || g.p;
         const enemy = r.list
           .filter((x) => !x.owned)
           .sort(
             (a, b) =>
-              Math.hypot(a.site.x - g.p.x, a.site.z - g.p.z) - Math.hypot(b.site.x - g.p.x, b.site.z - g.p.z),
+              Math.hypot(a.site.x - origin.x, a.site.z - origin.z) - Math.hypot(b.site.x - origin.x, b.site.z - origin.z),
           )[0];
         root.querySelector('#speech').textContent =
-          r.npc.kind === 'merchant'
+          dialogue.kind === 'merchant'
             ? enemy
               ? '最近的敌军在' + label(enemy) + '，尚有 ' + r.garrison(enemy).length + ' 名守军。沿途小心游骑。'
-              : '六地俱已归汉，商路畅通。'
+              : '各地俱已归汉，商路畅通。'
             : '盾兵挡在前，弓手跟在后。待两军相接，你从侧后方骑枪冲锋。按 B 可从别处调兵支援。';
         return;
       }
       case 'buy':
-        reply = r.buy(+arg) || '购得军粮 ' + arg + ' 份，按 Z 分发';
+        reply = r.buy(+arg, office) || '购得军粮 ' + arg + ' 份，按 Z 分发';
         break;
       case 'recruit':
         reply =
-          r.recruit(arg) ||
+          r.recruit(arg, office) ||
           '已付 ' +
             prices[arg] +
             ' 钱 · ' +
             kindName[arg] +
             '已驻守' +
-            label(r.towns[r.npc.site.id]) +
-            (r.npc.site.id === 'capital' ? '北门' : '营内');
+            label(r.towns[dialogue.site.id]) +
+            (dialogue.site.id === 'capital' ? '北门' : '营内');
         break;
       case 'hire':
-        reply = r.hire(arg) || arg + '部已加入，随军出征';
+        reply = r.hire(arg, office) || arg + '部已加入，随军出征';
         break;
     }
     refresh();

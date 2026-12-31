@@ -381,6 +381,36 @@ async function main() {
     assert.equal(h.summary.recruits, a.raised);
   });
 
+  check('Courier delay, cost, save and delivery for all edicts', ({ g, c, kill }) => {
+    for (let i = 0; i < 16; i++) kill();
+    const codec = createSaveData(g);
+    g.p.set(100, 0, 5);
+    assert.equal(c.delay(), 5);
+    for (const [id, group, fee] of [['drill', 0, 4], ['loan', 1, 12], ['provisions', 0, 10], ['imperial', 1, 20]]) {
+      g.p.set(600, 0, 5);
+      c.refresh();
+      const before = c.prestige;
+      assert(c.request(id, group).ok);
+      assert.equal(c.eta(), 30);
+      assert.equal(c.prestige, before - fee);
+      assert.equal(c.remaining(id), 0);
+      const data = JSON.parse(codec.encode());
+      codec.apply(data);
+      g.p.set(0, 0, 5);
+      g.time += 29;
+      c.step();
+      assert(!c.request(id, group).ok);
+      assert.equal(c.eta(), 1);
+      g.p.set(600, 0, 5);
+      g.time++;
+      c.step();
+      assert(!c.pending && c.remaining(id) > 0);
+      assert.equal(c.prestige, before - fee);
+    }
+    assert.equal(g.realm.expedition.target.id, 1);
+    assert.equal(c.log.length, 4);
+  });
+
   check('Court attendance restrictions, personal and troop kills, cooldown', ({ g, c, step, kill }) => {
     assert(c.canAttend());
     for (const xyz of [

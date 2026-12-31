@@ -21,6 +21,17 @@ const { Scene } = require('three');
     };
     return { g, r, a, t, talk, codec: createSaveData(g) };
   }
+  for (const [kills, salary] of [[0,5],[5,10],[12,15],[30,25],[60,40],[100,60]]) {
+    const {g,r} = make();
+    g.kills = kills;
+    g.court.refresh();
+    assert.equal(g.court.salary, salary);
+    const expected = r.coins + salary - r.wages().amount;
+    g.time = r.payAt;
+    r.step();
+    r.step();
+    assert.equal(r.coins, expected);
+  }
   {
     const { g, r, a, t, codec, talk } = make();
     assert.deepEqual(r.wages(), { men: 30, amount: 37, remaining: 300 });
@@ -52,13 +63,13 @@ const { Scene } = require('three');
     g.time = 301;
     r.step();
     r.step();
-    assert.equal(r.coins, 87);
+    assert.equal(r.coins, 92);
     codec.apply(JSON.parse(codec.encode()));
     r.step();
-    assert.equal(r.coins, 87);
+    assert.equal(r.coins, 92);
     g.time = 601;
     r.step();
-    assert.equal(r.coins, 49);
+    assert.equal(r.coins, 59);
     r.coins = 5;
     g.time = 901;
     r.step();

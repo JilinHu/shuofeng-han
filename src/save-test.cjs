@@ -131,9 +131,11 @@ async function main() {
       console.log('OK active-page periodic save');
     } else {
       await key('b');
+      const before = (await storage()).waypoint;
       await p.locator('[data-do="merchant"]').click();
+      await p.locator('[data-do="buy-1"]').waitFor();
       await reload();
-      assert.match(await p.locator('#destination').textContent(), /行商/);
+      assert.deepEqual((await storage()).waypoint, before);
       assert.match(await p.locator('#yearLabel').textContent(), /138/);
     }
     await key('l');

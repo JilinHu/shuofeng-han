@@ -47,7 +47,7 @@ export function createAudience(g) {
       ex = realm.expedition;
     $('audienceDate').textContent = '长 安　／　未 央 宫　　' + h.era + ' · 前' + h.bc + '年';
     $('audienceHeading').textContent = !atCourt
-      ? '在外阅奏'
+      ? '驿传上奏'
       : h.ended
         ? '辅政议事'
         : ex
@@ -55,7 +55,7 @@ export function createAudience(g) {
           : '朝见汉武帝';
     $('renown').textContent =
       c.rank +
-      '　可用声望 ' +
+      '　俸禄 ' + c.salary + ' 钱 / 5 分钟　可用声望 ' +
       c.prestige +
       '　累计 ' +
       c.earned +
@@ -72,7 +72,7 @@ export function createAudience(g) {
           '</span><b>' +
           p.title +
           '</b><small>' +
-          (p.id === 'imperial' && ex?.returning
+          (c.pending && c.log.at(-1).id === p.id ? '递送中 · ' + c.eta() + ' 秒' : p.id === 'imperial' && ex?.returning
             ? '回銮途中'
             : time
               ? '余 ' + time + ' 秒'
@@ -90,7 +90,9 @@ export function createAudience(g) {
       returning = imperial && ex?.returning,
       seconds = c.remaining(picked),
       active = seconds > 0 || (imperial && !!ex),
-      loan = picked === 'loan';
+      loan = picked === 'loan',
+      pending = c.pending && c.log.at(-1),
+      sending = pending?.id === picked;
     const speaker = h.ended ? '辅政大臣' : '汉武帝';
     $('courtName').textContent = returning
       ? '御驾回銮'
@@ -105,9 +107,14 @@ export function createAudience(g) {
       : reply || active
         ? item.answer
         : item.petition;
+    if (sending) {
+      $('courtName').textContent = pending.title;
+      $('courtSeal').textContent = '驿';
+      $('memorial').textContent = '奏章已交驿使，约 ' + c.eta() + ' 秒后生效。';
+    }
     const people = c.officers();
-    $('officers').hidden = (!loan && !imperial) || !!active;
-    if (imperial && !active) {
+    $('officers').hidden = (!loan && !imperial) || !!active || !!sending;
+    if (imperial && !active && !sending) {
       const sites = realm.list.filter((t) => !t.owned);
       if (!sites.some((t) => t.id === objectiveId)) objectiveId = realm.chooseTarget()?.id;
       $('officers').replaceChildren(
@@ -124,7 +131,7 @@ export function createAudience(g) {
         }),
       );
     }
-    if (loan && !active)
+    if (loan && !active && !sending)
       $('officers').replaceChildren(
         ...people.map((p, i) => {
           const b = document.createElement('button');
@@ -157,48 +164,37 @@ export function createAudience(g) {
         (returning
           ? '军图中的金色大纛显示御驾位置，回到长安后可再请亲征。'
           : '可在军图上查看金色大纛，攻克目标后自动班师。');
-    } else if (imperial && !active && realm.towns[objectiveId])
+    } else if (imperial && !active && !sending && realm.towns[objectiveId])
       effect = '所选目标 · ' + realm.label(realm.towns[objectiveId]) + '。' + effect;
     if (loan && active) effect = c.commander + '部 · ' + g.army.borrowedAlive + ' 人在军中。' + effect;
-    if (picked === 'drill') effect += ' 矛兵从 45 秒减至约 29 秒。';
+    if (picked === 'drill') effect += ' 矛兵从 60 秒减至 39 秒。';
     $('decree').textContent = effect;
     const reason = failure || c.denial(picked, index);
     const price = c.cost(picked, index);
     const duration = (imperial ? '限时 ' : '维持 ') + item.seconds + ' 秒';
-    $('courtCost').textContent = returning
+    $('courtCost').textContent = sending
+      ? '已扣 ' + pending.cost + ' 声望 · 余 ' + c.prestige + ' 点'
+      : returning
       ? '回銮途中 · 目的地长安'
       : active
         ? reply
           ? '已扣 ' + reply.cost + ' 声望 · 余 ' + c.prestige + ' 点'
           : '执行中 · 余 ' + seconds + ' 秒'
-        : '消耗 ' + price + ' 声望　' + (reason || duration + ' · 奏准后余 ' + (c.prestige - price));
+        : '消耗 ' + price + ' 声望　' + (reason || duration + ' · 递交后余 ' + (c.prestige - price));
     const btn = $('submitEdict');
     btn.disabled = !!reason || active;
-    btn.textContent = returning
-      ? '回銮中'
-      : active
-        ? '已颁诏'
-        : !atCourt
-          ? '须在长安'
-          : reason
-            ? '暂不可奏'
-            : '呈上奏章';
+    btn.textContent = returning ? '回銮中' : active ? '已颁诏' : pending ? '递送中'
+      : reason ? '暂不可奏' : atCourt ? '呈上奏章' : '驿传上奏';
     const last = c.log.at(-1);
-    $('courtLog').textContent =
-      (!atCourt
-        ? '按 R 回到长安后再按 G 上朝。'
-        : last
-          ? '上次廷议　' +
-            yearName(last.bc) +
-            '　' +
-            last.title +
-            (last.cost ? '　声望 −' + last.cost : '') +
-            '。'
-          : '') + '奏准后扣除声望，军职按累计声望晋升。两次奏准需间隔 24 秒。';
+    const route = atCourt ? '长安面奏 · 即刻生效' : '距长安 ' + c.distance() + ' 米 · 约 ' + c.delay() + ' 秒后生效';
+    $('courtLog').textContent = (pending
+      ? pending.title + ' · 驿使在途，余 ' + c.eta() + ' 秒'
+      : route + (last ? '　上次奏请 ' + yearName(last.bc) + ' ' + last.title : '')) +
+      '。递交即扣声望，军职按累计声望晋升。两次上奏至少间隔 24 秒。';
   }
   $('submitEdict').onclick = () => {
     const result = c.request(picked, picked === 'imperial' ? objectiveId : index);
-    if (result.ok) render(result.entry);
+    if (result.ok) render(c.pending ? null : result.entry);
     else render(null, result.reason);
   };
   return {
