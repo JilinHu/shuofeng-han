@@ -218,6 +218,7 @@ export function createHud(g, level, town) {
       if(g.parley.active) text('mission',realm.label(g.parley.active.town)+'　守军出城迎战');
       const here = realm.home();
       text('allText', here ? '召集' + realm.label(here) : '本城随行');
+      $('gather').title=here ? '召集本城驻军 · 随行费 '+realm.followCost(here)+' 钱' : '仅召集当前所在己方城池的空闲驻军';
       const wp = g.waypoint;
       $('nav').hidden = !wp;
       if (wp) {
@@ -296,7 +297,7 @@ export function createHud(g, level, town) {
                       : '') +
               kindName[a.unit.kind] +
               ' · ' +
-              (a.unit.courtGeneral?'长安待聘':a.unit.watch ? '巡防中' : a.unit.elite ? '护驾中' : a.unit.following ? '回防' : '随行')
+              (a.unit.courtGeneral?'长安待聘':a.unit.watch ? '巡防中' : a.unit.elite ? '护驾中' : a.unit.following ? '回防' : g.realm.wage(a.unit) ? '随行 '+g.realm.wage(a.unit)+' 钱' : '随行')
           : a?.kind === 'rack' ? actions.rack
             : a?.kind === 'horse'
               ? '上马'

@@ -102,7 +102,7 @@ export function createDistrict(g, openPage, resume) {
     return '<div class="infirmary"><b>长安医帐</b><span>'+patients.map(u=>u.commander+'　'+r.careTime(u)).join('　·　')+'</span></div>';
   }
   function estate(t) {
-    const slots = r.strength(t);
+    const slots = r.strength(t), fee = t.owned ? r.followCost(t) : 0;
     const han = troops(t, false),
       enemy = troops(t, true),
       guards = r.garrison(t);
@@ -128,7 +128,7 @@ export function createDistrict(g, openPage, resume) {
           march(t) +
           `
      <div class="division"><b>城内事务</b><span>直接办理 · ${label(t)}</span></div>
-     <div class="line">${button('merchant', '市 · 购粮')}${button('recruiter', '募 · 招贤')}${button('doctor', '医 · 疗伤')}${button('follow', '本地驻军随行')}</div>
+     <div class="line">${button('merchant', '市 · 购粮')}${button('recruiter', '募 · 招贤')}${button('doctor', '医 · 疗伤')}${button('follow', '本地驻军随行 · '+fee+' 钱',false,false,fee)}</div>
      <p class="note" id="clinicReport">${clinicReport(t)}</p>`
         : `<div class="division"><b>夺取营地</b><span>占领 ${Math.round(t.progress * 100)}%</span></div>
     <p>清除守军后守住城心 5 秒，获 120 钱。占领后另派 4 名巡哨。</p>
@@ -159,7 +159,7 @@ export function createDistrict(g, openPage, resume) {
         .join('')}</div></div>
       <div class="parchment">${estate(t)}</div>
       </div>
-      <div class="payNote">计饷 ${r.wages().men} 人　每 ${cycleSeconds / 60} 分钟发饷一次，步卒每人 1 钱，骑兵 2 钱，武将 3 钱。巡哨、借兵和御林军免饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
+      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行时收一次费用，每 ${cycleSeconds / 60} 分钟另发军饷，均为步卒 1 钱、骑兵 2 钱、武将 3 钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
   }
   // Local characters and their stories are fictional.
   const inhabitants = {
@@ -274,7 +274,7 @@ export function createDistrict(g, openPage, resume) {
         )
         .join('')}
       <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
-      <p class="note">新兵留守${label(town)}${town.id === 'capital' ? '北门' : '营内'}。对准按 E 随行，按 3 回防。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
+      <p class="note">新兵留守${label(town)}${town.id === 'capital' ? '北门' : '营内'}。驻守免饷。按 E 随行另收步卒 1 钱、骑兵 2 钱，每 5 分钟再付同额军饷。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
   let lastMarkup = '';
@@ -282,7 +282,7 @@ export function createDistrict(g, openPage, resume) {
     const pay = r.wages();
     const countdown = Math.floor(pay.remaining / 60) + ' 分 ' + String(pay.remaining % 60).padStart(2, '0') + ' 秒';
     const html =
-      `<div class="district-top"><b>${office ? '城内事务' : dialogue ? '城中访谈' : '郡国军府'}</b><span>${g.history.era} · 前${g.history.bc}年</span><span id="wages" class="${r.coins + g.court.salary < pay.amount ? 'short' : ''}">俸禄 +${g.court.salary}　军饷 −${pay.amount} 钱 · ${countdown}后结算</span><strong>${r.coins} 钱</strong><span>军粮 ${r.food} 份</span></div>
+      `<div class="district-top"><b>${office ? '城内事务' : dialogue ? '城中访谈' : '郡国军府'}</b><span>${g.history.era} · 前${g.history.bc}年</span><span id="wages" class="${r.coins + g.court.salary < pay.amount ? 'short' : ''}">俸禄 +${g.court.salary}　军饷 ${pay.amount?'−'+pay.amount:0} 钱 · ${countdown}后结算</span><strong>${r.coins} 钱</strong><span>军粮 ${r.food} 份</span></div>
     <div role="status" id="reply" ${reply ? '' : 'hidden'}>${reply}</div>` + (dialogue ? shop() : report());
     if (live && html === lastMarkup) return;
     const focused = root.contains(document.activeElement) && document.activeElement;
@@ -396,7 +396,10 @@ export function createDistrict(g, openPage, resume) {
         reply = '已下令 ' + r.recall(t) + ' 人返回原驻地';
         break;
       case 'follow':
-        reply = r.issue(t) || label(t) + '驻军奉命随行';
+        {
+          const cash=r.coins;
+          reply = r.issue(t,Number(b.dataset.price)) || label(t) + '驻军奉命随行 · 已付 '+(cash-r.coins)+' 钱';
+        }
         break;
       case 'train':
         if (r.train(t.id, arg)) reply = '校场正在训练' + kindName[arg];

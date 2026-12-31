@@ -48,12 +48,13 @@ export function nextKind(s, kind, advance = false) {
   }
   return null;
 }
+export const wage = u => !regular(u) ? 0 : u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
 export function payroll(army) {
   let amount = 0,
     men = 0;
   for (const u of army.allies)
-    if (u.health && regular(u)) {
-      amount += u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
+    if (u.health && regular(u) && (u.following || u.returningPay)) {
+      amount += wage(u);
       men++;
     }
   return { amount, men };

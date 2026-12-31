@@ -72,7 +72,7 @@ export const officers = [
 ];
 export const prices = { spear: 45, bow: 55, shield: 65, horse: 110 };
 export const medicine = { cost: 40, extra: 2, duration: 60 };
-import { periods as duration, cycleSeconds, specialty, nextKind, regular, rosterFor, payroll } from './muster.js';
+import { periods as duration, cycleSeconds, specialty, nextKind, regular, rosterFor, payroll, wage } from './muster.js';
 export { duration };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const inRange = (a, b, d) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= d * d;
@@ -256,7 +256,7 @@ export function createRealm(g, say) {
     list,
     coins: 180,
     payAt: g.time + cycleSeconds,
-    wages,
+    wages, wage, mobilize, followCost, returnHome,
     strength,
     establishPosts,
     school,
@@ -516,7 +516,7 @@ export function createRealm(g, say) {
     return team.filter(
       (u) =>
         u.health &&
-        !u.reserve &&
+        !u.reserve && !u.returningPay &&
         base(u) === t.id &&
         !u.march &&
         !u.fieldPost &&
@@ -823,12 +823,36 @@ export function createRealm(g, say) {
     if (!extra.following && !strength(t).room) return null;
     return A.enlist(kind, V(), { base: t.id, ...extra });
   }
-  function issue(t) {
+  function mobilize(team,quotedCost) {
+    const cost=team.reduce((sum,u)=>sum+wage(u),0);
+    if (cost>quotedCost) return '随行人数增加，请核对新费用';
+    if (!pay(cost)) return '随行费不足 · 需 '+cost+' 钱';
+    for (const u of team) delete u.returningPay;
+    return '';
+  }
+  function returnHome(u) {
+    const t=towns[u.origin ?? base(u)];
+    const dest=t?.owned ? t : towns[cap];
+    const keep=base(u)===dest.id;
+    u.base=dest.id;
+    A.station(u,dest.site,keep);
+    if (!inTown(dest,u) && !inRange(u.pos,u.home,2)) u.returningPay=true;
+    else delete u.returningPay;
+  }
+  function musterTeam(t) {
+    const local=t===home();
+    return garrison(t).filter(u=>isFree(u,local));
+  }
+  function followCost(t) {
+    return musterTeam(t).reduce((sum,u)=>sum+wage(u),0);
+  }
+  function issue(t,quotedCost) {
     if (!t?.owned || towns[t.id] !== t) return '只能召集汉军城池的驻军';
     // Loan troops may rejoin their commander in person, never by remote dispatch.
-    const local = t === home();
-    const team = garrison(t).filter((u) => isFree(u, local));
+    const team = musterTeam(t);
     if (!team.length) return '暂无可调驻军';
+    const error=mobilize(team,quotedCost);
+    if(error)return error;
     for (const a of team) {
       a.following = true;
       a.nextThink = 0;
@@ -1222,7 +1246,9 @@ export function createRealm(g, say) {
       message;
     if (follow) {
       if (u.following) return name + '已在随行';
-      message = '已召' + name + '归队随行';
+      const error=mobilize([u]);
+      if(error)return error;
+      message = '已召' + name + '归队随行 · 随行费 '+wage(u)+' 钱';
     } else {
       const { x, z } = order;
       if (
@@ -1257,6 +1283,7 @@ export function createRealm(g, say) {
       u.base = cap;
       A.station(u, capital);
     }
+    if (u.following && !follow && t) u.returningPay=true;
     u.march = trip;
     if (follow || t?.id===base(u)) delete u.reserve;
     u.following = follow;
@@ -1336,6 +1363,9 @@ export function createRealm(g, say) {
   function step() {
     const tracked = g.waypoint?.officer;
     if (tracked && !r.hired.get(tracked)?.health) g.waypoint = null;
+    // Settle arrivals before a payday, including the exact frame of entry.
+    for (const u of A.allies) if (u.returningPay && !u.march && !u.following &&
+        (!u.health || inTown(towns[base(u)],u) || inRange(u.pos,u.home,2))) delete u.returningPay;
     settlePay();
     if (g.time < nextPing) return;
     nextPing = g.time + 0.15;

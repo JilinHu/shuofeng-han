@@ -255,6 +255,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       return null;
     const a = unit(serial++, kind, home.clone());
     Object.assign(a, { aux: true, base: 'capital', drillAt: g.time + 3 }, options);
+    if (!a.campaign && !a.watch && !a.elite) a.origin ??= a.base;
     if (options.base !== undefined && !a.watch && !a.elite) {
       station(a, a.base === 'capital' ? capital : camps[a.base]);
       a.pos.copy(a.home);
@@ -360,6 +361,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   }
   function add(kind, slot = regularSlots()) {
     const a = unit(slot, kind, barracks(slot, kind));
+    a.origin='capital';
     supply(a);
     if (slot < 9 && kind === 'horse') a.home.z -= 0.48;
     a.pos.copy(a.home);
@@ -546,6 +548,11 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       say('御林军奉诏独立行动');
       return;
     }
+    const fee = a.following ? 0 : g.realm.wage(a);
+    if (!a.following) {
+      const error=g.realm.mobilize([a]);
+      if (error) return say(error);
+    }
     if (a.march) g.realm?.cancel(a);
     a.fieldPost = null;
     if (a.following) standDown(a);
@@ -561,7 +568,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       a.nextThink = 0;
     }
     audio.play('pickup');
-    say(kindName[a.kind] + (a.following ? ' · 已随军' : ' · 返回驻地'), 1.5);
+    say(kindName[a.kind] + (a.following ? ' · 已随军' + (fee?' −'+fee+' 钱':'') : ' · 返回'+g.realm.label(g.realm.towns[a.base ?? 'capital'])), 1.5);
     recount();
   }
   function recount() {
@@ -585,9 +592,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   function standDown(a) {
     if (!a.following) return;
     if (!a.borrowed && g.realm) {
-      const t = g.realm.towns[a.base ?? 'capital'];
       delete a.reserve;
-      station(a,t.site,true);
+      g.realm.returnHome(a);
     }
     a.following = false;
   }
@@ -662,7 +668,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         say('请进入我方城池，再召集本城驻军');
         return;
       }
-      const before = army.followers;
+      const before = army.followers, cash=g.realm.coins;
       const error = g.realm.issue(town);
       if (error) {
         say(g.realm.label(town) + ' · ' + error);
@@ -671,7 +677,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       focus = null;
       army.selected = null;
       audio.play('pickup');
-      say(g.realm.label(town) + ' · 新增随行 ' + (army.followers - before) + ' 人');
+      say(g.realm.label(town) + ' · 新增随行 ' + (army.followers - before) + ' 人 · 随行费 '+(cash-g.realm.coins)+' 钱');
       return;
     }
     if (n === 2) {
@@ -894,6 +900,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       a.target = null;
       a.speed = 0;
       a.following = false;
+      delete a.returningPay;
       a.since = t;
       change(a, 'dead');
       if (a.enemy) {
@@ -1503,7 +1510,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   ];
   const extraNumbers = ['rationUntil','campaign','wake', 'drillAt', 'avoidUntil', 'escape', 'raidIndex', 'watch', 'beat', 'lookUntil'];
   const flags = ['enemy', 'alert', 'active', 'following', 'done'];
-  const extraFlags = ['lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
+  const extraFlags = ['returningPay','lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
   const fields = [
     ...numbers,
     ...extraNumbers,
@@ -1767,6 +1774,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     if (!validateSave(s)) throw Error('军阵存档无效');
     function hydrate(u) {
       const a = copyFields(unit(u.i, u.kind, V(...u.home), u.camp), u, fields);
+      if (!a.enemy && !a.borrowed && !a.campaign && !a.watch && !a.elite)
+        a.origin ??= a.aux ? (a.base ?? 'capital') : 'capital';
       if (a.enemy && !canReturn(a)) a.respawn=0;
       // Preserve wounds in legacy campaigns, including fallen generals awaiting care.
       if (general(a)) rescaleHealth(a, unitHP(a, !a.enemy && s.provisions));
