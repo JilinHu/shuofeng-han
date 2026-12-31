@@ -1,4 +1,5 @@
 import { episodes, secondsPerYear, speeds, yearName } from './chronicle.js';
+import { grades } from './court.js';
 import { siteName } from './world.js';
 
 const styles = `
@@ -23,7 +24,7 @@ const styles = `
 #journal .today {white-space:nowrap}
 #journal .today strong {display:block;color:var(--gold);font:700 25px var(--font);letter-spacing:.06em}
 #journal .today small {display:block;color:#e8d3b5;font-size:13px;margin-top:4px}
-#journal .merits {margin-left:auto;display:grid;grid-template-columns:repeat(4,1fr);width:57%}
+#journal .merits {margin-left:auto;display:grid;grid-template-columns:repeat(6,1fr);width:68%}
 #journal .merits>div,#journal .merits>button {
   min-width:0;text-align:center;border-left:1px solid var(--rule);
   font-size:13px;color:#dcc09a;padding:2px 0;
@@ -122,6 +123,28 @@ const styles = `
 #journal .control .warn {color:#ffc092}
 #journal .summary {font-size:14px;line-height:1.8}
 #journal .summary strong {letter-spacing:.12em;color:#7c2919}
+#journal .merits button[aria-expanded=true] {background:#823a21;color:#ffdf9d}
+#journal .merits button[aria-expanded=true] b:after {content:'⌄'}
+#journal .rankBook {flex:1;min-height:0;overflow:auto;margin-top:12px;border:1px solid #bf965c;
+  background:linear-gradient(110deg,#f5e6c4,#ebce98);color:#402619;padding:18px 24px;scrollbar-width:thin}
+#journal .rankHead {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#journal .rankHead h2 {font:700 25px var(--font);margin:0;color:#6d251a}
+#journal .rankHead button {margin-left:auto;border:1px solid #9d7347;padding:5px 13px}
+#journal .rankHead button:hover {background:#e4ba77}
+#journal .rankBook progress {display:block;width:100%;height:9px;accent-color:#246654;margin:12px 0}
+#journal .rankBook table {border-collapse:collapse;width:100%;text-align:center;font-variant-numeric:tabular-nums}
+#journal .rankBook :is(th,td) {padding:clamp(7px,1.35vh,16px) 4px;border-bottom:1px solid #a9824b80}
+#journal .rankBook thead {background:#553723;color:#fff0ce}
+#journal .rankBook tbody th {font:700 19px var(--font)}
+#journal .rankBook tr[aria-current=true] {background:#235548;color:#fff4cf}
+#journal .rankBook p {margin-top:12px;font-size:13px;line-height:1.7;color:#5e3b1c}
+@media(max-width:860px){
+  #journal .merits {grid-template-columns:repeat(3,1fr);row-gap:8px;width:60%}
+  #journal .rankBook {padding:12px 7px;font-size:12px}
+  #journal .rankBook tbody th {font-size:15px}
+  #journal .rankHead h2 {font-size:20px}
+  #journal .rankBook :is(th,td) {padding:9px 2px}
+}
 @media(max-width:780px){
   #journal .roll {gap:10px;flex-wrap:wrap;padding:12px}
   #journal .merits {flex-grow:1}
@@ -184,6 +207,7 @@ export function createJournal(g, openPage, resume) {
   root.innerHTML = `
     <style>${styles}</style>
     <div class="roll"></div>
+    <section id="rankBook" class="rankBook" aria-label="军职晋升表" hidden></section>
     <div class="leaves">
       <div class="chronology">
         ${wall}
@@ -287,6 +311,30 @@ export function createJournal(g, openPage, resume) {
       </div>`;
   }
 
+  const rankBook = find('#rankBook');
+  function displayRanks(expanded) {
+    const c = g.court;
+    const toggle = find('[data-action="ranks"]');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    rankBook.hidden = !expanded;
+    find('.leaves').hidden = timebar.hidden = expanded;
+    if (!expanded) return;
+    const [goal, next] = grades.find(([threshold]) => threshold === c.threshold) || grades[0];
+    const progress = c.threshold ? '距' + next + '还差 ' + (goal - c.earned) + ' 点' : '已达最高军职';
+    rankBook.innerHTML = `
+      <div class="rankHead"><h2>军职晋升</h2><span>最高 · ${grades[0][1]}　累计声望 ${c.earned}　${progress}</span>
+      <button type="button" data-action="ranks">返回年表</button></div>
+      <progress value="${Math.min(c.earned,goal)}" max="${goal}" aria-label="晋升进度"></progress>
+      <table aria-label="历任军职"><thead><tr><th>军职</th><th>累计声望</th><th>俸禄</th><th>达成年份</th><th>进度</th></tr></thead>
+      <tbody>${[...grades].reverse().map(([need,rank,pay]) => {
+        const attained = c.earned >= need, now = c.rank === rank;
+        const bc = c.promotions[rank];
+        const year = !attained ? '—' : bc ? '前' + bc + '年' : '年份未记';
+        return `<tr aria-current="${now}"><th scope="row">${rank}</th><td>${need}</td><td>${pay} 钱</td>
+          <td>${year}</td><td>${now ? '现任' : attained ? '已达成' : '差 ' + (need-c.earned) + ' 点'}</td></tr>`;
+      }).join('')}</tbody></table>
+      <p>亲手破敌 +5　部下破敌 +1　完成差事 +4。上奏只消耗可用声望，军职按累计声望晋升。俸禄每 5 分钟发放。</p>`;
+  }
   let stamp = '';
   const current = () =>
     [
@@ -295,11 +343,13 @@ export function createJournal(g, openPage, resume) {
       g.history.merit,
       g.court.prestige,
       g.playerKills,
+      g.kills,
       g.history.record.at(-1)?.steps,
       g.history.revision,
       g.history.ended,
     ].join('/');
-  function render() {
+  function render(keepRanks = false) {
+    g.court.refresh();
     stamp = current();
     const h = g.history;
     const court = g.court;
@@ -307,10 +357,12 @@ export function createJournal(g, openPage, resume) {
       <div class="seal" aria-hidden="true">漢</div>
       <div class="today"><strong>${h.era}</strong><small>前${h.bc}年 · ${h.age}岁 · ${h.stage}</small></div>
       <div class="merits">
-        <button type="button" data-action="court" title="前往朝堂">军职<b>${court?.rank ?? h.rank}</b></button>
+        <button type="button" data-action="ranks" title="查看军职晋升表" aria-controls="rankBook" aria-expanded="false">军职<b>${court?.rank ?? h.rank}</b></button>
         <div>军功<b>${h.merit}</b></div>
         <div>亲手破敌<b>${g.playerKills ?? 0}</b></div>
-        <div>声望<b>${court?.prestige ?? 0}</b></div>
+        <div>部下破敌<b>${Math.max(0,g.kills - g.playerKills)}</b></div>
+        <div>全军破敌<b>${g.kills}</b></div>
+        <div>可用声望<b>${court?.prestige ?? 0}</b></div>
       </div>`;
     records.innerHTML = h.record
       .map((entry, i) => {
@@ -324,6 +376,7 @@ export function createJournal(g, openPage, resume) {
       .join('');
     controls();
     read(h.active);
+    displayRanks(keepRanks);
   }
 
   root.addEventListener('click', (event) => {
@@ -331,6 +384,15 @@ export function createJournal(g, openPage, resume) {
     if (!button) return;
     const { record, rate, action } = button.dataset;
     const h = g.history;
+    if (action === 'ranks') {
+      const open = rankBook.hidden;
+      displayRanks(open);
+      if (!open) {
+        find('[data-action="ranks"]').focus({preventScroll:true});
+        read(Number(records.querySelector('[aria-pressed=true]')?.dataset.record ?? h.active));
+      }
+      return;
+    }
     if (record !== undefined) return read(Number(record));
     if (action === 'take') {
       const i = records.querySelector('[aria-pressed=true]')?.dataset.record;
@@ -360,7 +422,7 @@ export function createJournal(g, openPage, resume) {
   function live() {
     if (stamp === current()) return;
     const opened = records.querySelector('[aria-pressed=true]')?.dataset.record;
-    render();
+    render(!rankBook.hidden);
     if (opened !== undefined) read(Number(opened));
   }
   return { render, live };

@@ -72,6 +72,7 @@ async function main() {
           if (err) throw Error(err);
         }
         g.reset();
+        g.kills += 60;
         if (!g.court.request('imperial', 1).ok) throw Error('imperial');
         if (r.dispatch(0, 1, 2)) throw Error('counterattack');
         const d = archive.codec.snapshot();

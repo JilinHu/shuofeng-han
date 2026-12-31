@@ -83,7 +83,7 @@ const path = require('node:path');
     });
     await p.locator('[data-petition="drill"]').click();
     await p.locator('#submitEdict').click();
-    assert.match(await p.locator('#courtCost').innerText(), /已扣 4/);
+    assert.match(await p.locator('#courtCost').innerText(), /已扣 16/);
     assert.match(await p.locator('#courtLog').innerText(), /驿使在途/);
     await p.keyboard.press('m');
     await p.waitForFunction(() => musicBus.value > .35);

@@ -7,7 +7,7 @@ export const proposals = [
     id: 'drill',
     title: '整训新军',
     seal: '练',
-    cost: 4,
+    cost: 16,
     seconds: 180,
     petition: '请调教官到长安校场，分列诸兵种，日夜轮训。',
     desc: '各兵种训练耗时缩短 35%，当前进度保留。',
@@ -17,7 +17,7 @@ export const proposals = [
     id: 'loan',
     title: '借调援军',
     seal: '兵',
-    cost: 5,
+    cost: 20,
     seconds: 120,
     petition: '请赐调兵之符，借一支友军随我出征，期满归建。',
     desc: '援军立即入队，另占编制。借兵战死后不补。',
@@ -27,7 +27,7 @@ export const proposals = [
     id: 'provisions',
     title: '增拨粮草',
     seal: '粮',
-    cost: 10,
+    cost: 40,
     seconds: 180,
     petition: '请发仓粟，随军配给。使戍卒饱食，伤者得养。',
     desc: '全体野战士兵生命上限加 35，并恢复 35 点。新兵与援军同享。',
@@ -37,14 +37,14 @@ export const proposals = [
     id: 'imperial',
     title: '御驾亲征',
     seal: '御',
-    cost: 20,
+    cost: 80,
     seconds: 240,
     petition: '请陛下亲临军前，率御林军出征。臣愿以本部策应，共取敌营。',
     desc: '天子率御林军独立进军，金色大纛标示御驾。攻克目标、出征期满或天子遇险时，沿驿道返回长安。',
     answer: '准奏。朕亲督此役，宿卫随行。卿率本部接应，勿失军期。',
   },
 ];
-const grades = [
+export const grades = [
   [100, '校尉', 120],
   [60, '军候', 80],
   [30, '屯长', 50],
@@ -58,6 +58,7 @@ export function createCourt(g, notify = () => {}) {
     prestige: 0,
     earned: 0,
     rank: '新卒',
+    promotions: { 新卒: 141 },
     cooldown: 0,
     pending: null,
     distance: () => Math.round(Math.hypot(g.p.x - capital.x, g.p.z - capital.z)),
@@ -81,10 +82,16 @@ export function createCourt(g, notify = () => {}) {
   let spent = 0,
     applied = '',
     observed = -1;
-  function refresh() {
+  function refresh(restoring = false) {
     const direct = g.playerKills || 0;
     c.earned = direct * 5 + Math.max(0, g.kills - direct) + g.history.merit * 4;
     c.prestige = Math.max(0, c.earned - spent);
+    for (const [threshold, rank] of grades) {
+      if (c.earned >= threshold && !Object.hasOwn(c.promotions, rank)) {
+        // Earlier saves know the rank but not when its threshold was crossed.
+        c.promotions[rank] = restoring ? null : g.history.bc;
+      }
+    }
     [, c.rank, c.salary] = grades.find(([n]) => c.earned >= n);
     c.threshold = grades.filter(([n]) => c.earned < n).at(-1)?.[0] || 0;
   }
@@ -102,19 +109,19 @@ export function createCourt(g, notify = () => {}) {
       {
         commander: bc <= 129 && bc >= 120 ? '李广' : '梁骁',
         name: '弓手队',
-        cost: 5,
+        cost: 20,
         kinds: ['bow', 'bow', 'bow', 'bow'],
       },
       {
         commander: bc <= 129 && bc >= 107 ? '卫青' : '冯川',
         name: '盾矛队',
-        cost: 12,
+        cost: 48,
         kinds: ['shield', 'spear', 'shield', 'spear', 'shield', 'spear'],
       },
       {
         commander: bc <= 123 && bc >= 118 ? '霍去病' : '苏衡',
         name: '轻骑队',
-        cost: 30,
+        cost: 120,
         kinds: ['horse', 'horse', 'horse', 'horse', 'horse', 'horse', 'horse', 'horse'],
       },
     ];
@@ -197,7 +204,9 @@ export function createCourt(g, notify = () => {}) {
     return '';
   }
   function snapshot() {
+    refresh();
     return {
+      promotions: { ...c.promotions },
       ends: { ...ends },
       cooldown: c.cooldown,
       pending: c.pending && { due: c.pending.due },
@@ -208,6 +217,16 @@ export function createCourt(g, notify = () => {}) {
   function validateSave(d) {
     const time = (s) => Number.isFinite(s) && s >= 0;
     if (!d || !time(d.cooldown) || !Array.isArray(d.log)) return false;
+    if (d.promotions !== undefined) {
+      if (!d.promotions || typeof d.promotions !== 'object' || Array.isArray(d.promotions)) return false;
+      let previous = 141;
+      for (const [, rank] of [...grades].reverse()) {
+        const bc = d.promotions[rank];
+        if (bc == null) continue;
+        if (!Number.isInteger(bc) || bc > previous || bc < 87) return false;
+        previous = bc;
+      }
+    }
     if (d.applied !== '' && (!Number.isInteger(d.applied) || d.applied < 0 || d.applied > 7)) return false;
     let year = 141;
     const grants = new Set();
@@ -217,8 +236,9 @@ export function createCourt(g, notify = () => {}) {
       year = e.bc;
       grants.add(e.id);
       if (!Number.isInteger(e.size)) return false;
-      // Grants written before 4.5 were free and stay free on later saves.
-      if (e.cost !== undefined && e.cost !== 0 && e.cost !== cost(e.id, e.group)) return false;
+      // Preserve both free legacy grants and the prices paid before the fourfold increase.
+      const fee = cost(e.id, e.group);
+      if (![undefined, 0, fee, fee / 4].includes(e.cost)) return false;
       if (e.id === 'loan') {
         const unit = Number.isInteger(e.group) && officers(e.bc)[e.group];
         if (!unit || e.size < 1 || e.size > unit.kinds.length) return false;
@@ -254,7 +274,12 @@ export function createCourt(g, notify = () => {}) {
     applied = g.army.legacyDrill?'':d.applied;
     if(g.army.legacyDrill)apply();
     observed = g.kills + g.history.merit;
-    refresh();
+    c.promotions = { 新卒: 141 };
+    refresh(true);
+    for (const [, rank] of grades) {
+      if (rank !== '新卒' && Object.hasOwn(c.promotions, rank) && d.promotions?.[rank] != null)
+        c.promotions[rank] = d.promotions[rank];
+    }
   }
   function step() {
     if (observed !== g.kills + g.history.merit) {

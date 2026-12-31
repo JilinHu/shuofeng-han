@@ -120,13 +120,14 @@ async function main() {
     await key('r');
     await key('b');
     await btn('site-1').click();
+    await p.evaluate(() => { game.g.kills += 80; });
     await btn('petition').click();
     await p.locator('[data-target="1"].picked').waitFor();
     const balance = await p.evaluate(() => game.g.court.prestige);
-    assert.match(await p.locator('#courtCost').innerText(), /消耗 20 声望/);
+    assert.match(await p.locator('#courtCost').innerText(), /消耗 80 声望/);
     await shot('imperial-court');
     await p.locator('#submitEdict').click();
-    assert.equal(await p.evaluate(() => game.g.court.prestige), balance - 20);
+    assert.equal(await p.evaluate(() => game.g.court.prestige), balance - 80);
     assert.deepEqual(
       await p.evaluate(() => {
         const ex = game.g.realm.expedition;

@@ -381,12 +381,33 @@ async function main() {
     assert.equal(h.summary.recruits, a.raised);
   });
 
+  check('Promotion years survive saving, spending and later promotions', ({ g, c, h, kill }) => {
+    const codec = createSaveData(g);
+    kill();
+    c.step();
+    assert.equal(c.promotions['伍长'],141);
+    h.advanceToEvent();
+    for (let i=0;i<5;i++) kill();
+    assert(c.request('drill').ok);
+    assert.equal(c.rank,'屯长');
+    assert.equal(c.prestige,14);
+    codec.apply(JSON.parse(codec.encode()));
+    assert.deepEqual(c.promotions, { 新卒:141, 伍长:141, 什长:138, 屯长:138 });
+    h.advanceToEvent();
+    for(let i=0;i<14;i++) kill();
+    c.step();
+    assert.equal(c.promotions['校尉'],133);
+    const data = JSON.parse(codec.encode());
+    data.court.promotions['校尉'] = 139;
+    assert(!codec.valid(data));
+  });
+
   check('Courier delay, cost, save and delivery for all edicts', ({ g, c, kill }) => {
-    for (let i = 0; i < 16; i++) kill();
+    for (let i = 0; i < 40; i++) kill();
     const codec = createSaveData(g);
     g.p.set(100, 0, 5);
     assert.equal(c.delay(), 5);
-    for (const [id, group, fee] of [['drill', 0, 4], ['loan', 1, 12], ['provisions', 0, 10], ['imperial', 1, 20]]) {
+    for (const [id, group, fee] of [['drill', 0, 16], ['loan', 1, 48], ['provisions', 0, 40], ['imperial', 1, 80]]) {
       g.p.set(600, 0, 5);
       c.refresh();
       const before = c.prestige;
@@ -440,52 +461,59 @@ async function main() {
     step();
     assert.deepEqual([g.kills, g.playerKills, c.prestige], [2, 1, 6]);
     assert.equal(c.rank, '伍长');
+    assert(!c.request('drill').ok);
+    for (let i=0;i<6;i++) kill();
     assert(c.request('drill').ok);
-    assert.deepEqual([c.prestige, c.earned, c.rank], [2, 6, '伍长']);
+    assert.deepEqual([c.prestige, c.earned, c.rank], [20, 36, '屯长']);
     kill('player');
     assert(!c.request('loan').ok);
-    assert.equal(c.prestige, 7);
+    assert.equal(c.prestige, 25);
     g.time += 24;
     step(1);
     assert(!c.request('drill').ok);
     assert(c.request('loan').ok);
     assert.equal(c.log.length, 2);
-    assert.equal(c.prestige, 2);
+    assert.equal(c.prestige, 5);
   });
 
   check(
     'Only approved proposals are charged, with no retroactive costs on old saves',
     ({ g, c, kill, step }) => {
-      for (let i = 0; i < 8; i++) kill();
+      for (let i = 0; i < 16; i++) kill();
       const codec = createSaveData(g);
       assert(c.request('drill').ok);
       assert(!c.request('drill').ok);
-      assert.equal(c.prestige, 36);
+      assert.equal(c.prestige, 64);
       const data = JSON.parse(codec.encode());
       codec.apply(data);
-      assert.equal(c.prestige, 36);
+      assert.equal(c.prestige, 64);
       data.court.log[0].cost = -4;
       assert(!codec.valid(data));
+      data.court.log[0].cost = 4;
+      delete data.court.promotions;
+      codec.apply(data);
+      assert.equal(c.prestige, 76);
+      assert.equal(c.promotions['军候'], null);
       delete data.court.log[0].cost;
       codec.apply(data);
-      assert.equal(c.prestige, 40);
+      assert.equal(c.prestige, 80);
       g.time += 25;
       step();
       const launch = g.realm.launch;
       g.realm.launch = () => false;
       assert(!c.request('imperial', 1).ok);
-      assert.equal(c.prestige, 40);
+      assert.equal(c.prestige, 80);
       g.realm.launch = launch;
       assert(c.request('imperial', 1).ok);
-      assert.equal(c.prestige, 20);
+      assert.equal(c.prestige, 0);
       kill();
       step();
       for (let i = 0; i < 2; i++) codec.apply(JSON.parse(codec.encode()));
-      assert.equal(c.prestige, 25);
-      assert.equal(c.rank, '屯长');
+      assert.equal(c.prestige, 5);
+      assert.equal(c.rank, '军候');
       assert.deepEqual(
         c.log.map((entry) => entry.cost),
-        [0, 20],
+        [0, 80],
       );
     },
   );
@@ -496,7 +524,7 @@ async function main() {
       h.setRate(0);
       g.time = 15;
       g.realm.towns.capital.drill=.25;
-      kill();
+      for(let i=0;i<4;i++) kill();
       assert(c.request('drill').ok);
       const horse = slot('horse'),
         spear = slot('spear');
@@ -518,15 +546,13 @@ async function main() {
 
   check('Provisions cover wounded, new recruits and detachments, then expire', ({ g, h, a, c, step, kill }) => {
     h.setRate(0);
-    kill();
-    kill();
-    kill();
+    for(let i=0;i<12;i++) kill();
     step(1);
     const s = a.allies[0],
       max = s.maxHP;
     s.health -= 40;
     assert(c.request('provisions').ok);
-    assert.equal(c.prestige, 5);
+    assert.equal(c.prestige, 20);
     assert.deepEqual([s.maxHP, s.health], [max + 35, max - 5]);
     const existing = new Set(a.allies);
     g.time=61;g.realm.towns.capital.drill=1;
@@ -543,9 +569,9 @@ async function main() {
   });
 
   for (const [group, need, kinds] of [
-    [0, 5, Array(4).fill('bow')],
-    [1, 12, Array(3).fill(['shield', 'spear']).flat()],
-    [2, 30, Array(8).fill('horse')],
+    [0, 20, Array(4).fill('bow')],
+    [1, 48, Array(3).fill(['shield', 'spear']).flat()],
+    [2, 120, Array(8).fill('horse')],
   ]) {
     check('Loan threshold ' + need + ', casualties and full recall', ({ g, h, a, c, kill, step }) => {
       h.setRate(0);
@@ -588,7 +614,8 @@ async function main() {
       assert.equal(e.lock, null);
       assert.equal(a.followers, 0);
       assert(!c.request('loan', group).ok);
-      for (let i = 0; i < need; i++) kill('melee');
+      for (let i = 0; i < Math.floor(need / 5); i++) kill();
+      for (let i = 0; i < need % 5; i++) kill('melee');
       assert(c.request('loan', group).ok);
       assert.equal(c.prestige, 0);
     });

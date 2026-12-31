@@ -47,13 +47,14 @@ async function main() {
     const submit = p.locator('#submitEdict');
     await submit.waitFor();
     assert(await submit.isDisabled());
-    assert.match(await p.locator('#courtCost').innerText(), /尚缺 4/);
+    assert.match(await p.locator('#courtCost').innerText(), /尚缺 16/);
     await key('g');
     // Leave the target undefended to isolate march, capture, return and audience logic.
     const earned = await p.evaluate(() => {
       const { g } = game;
       g.history.setRate(0.5);
       for (const u of g.enemies) if (u.camp === 0) g.army.damage(u, 99999, u.yaw, 0, false, 'player');
+      g.kills += 80;
       g.court.refresh();
       return g.court.prestige;
     });
@@ -61,8 +62,8 @@ async function main() {
     await p.locator('[data-petition="imperial"]').click();
     await p.locator('[data-target="0"]').click();
     await submit.click();
-    assert.match(await p.locator('#courtCost').innerText(), /已扣 20/);
-    assert.equal(await p.evaluate(() => game.g.court.prestige), earned - 20);
+    assert.match(await p.locator('#courtCost').innerText(), /已扣 80/);
+    assert.equal(await p.evaluate(() => game.g.court.prestige), earned - 80);
     assert.equal(await emperor(), null);
     assert.equal(await p.evaluate(() => game.g.realm.imperialLead.kind), 'horse');
     await key('g');
@@ -90,7 +91,7 @@ async function main() {
       const { g } = game;
       return [g.realm.expedition?.returning, g.history.rate, g.court.prestige, g.court.log.length];
     });
-    assert.deepEqual(restored, [true, 0.5, earned - 20, 1]);
+    assert.deepEqual(restored, [true, 0.5, earned - 80, 1]);
     assert.equal(await emperor(), null);
     const arrived = await p.evaluate(() => {
       const { g } = game,
@@ -109,7 +110,7 @@ async function main() {
         g.court.prestige,
       ];
     });
-    assert.deepEqual(arrived, [true, true, true, true, true, earned - 20]);
+    assert.deepEqual(arrived, [true, true, true, true, true, earned - 80]);
     assert.equal(await emperor(), 'emperor');
     await key('e');
     await p.locator('#court').waitFor();

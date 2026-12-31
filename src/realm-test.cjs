@@ -339,6 +339,7 @@ async function main() {
   for (const cause of ['timeout', 'retirement', 'wounded']) {
     check('Return mid-journey on ' + cause, ({ g, r, h, clear, step }) => {
       clear();
+      g.kills += 80;
       assert(g.court.request('imperial', 1).ok);
       step(11);
       const lead = r.imperialLead;

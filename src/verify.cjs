@@ -136,14 +136,19 @@ async function main() {
     assert.match(await p.locator('#quality').textContent(), /流畅/);
     await p.locator('#resume').click();
 
+    if (!production) await p.evaluate(() => { game.g.kills += 16; });
     // The court and calendar must remain usable in the real file without a debug console.
     await key('g');
     await p.locator('#court').waitFor();
     assert.match(await p.locator('#audienceHeading').textContent(), /汉武帝/);
-    assert.match(await p.locator('#courtCost').textContent(), /消耗 4 声望/);
-    await p.locator('#submitEdict').click();
-    assert.match(await p.locator('#courtName').textContent(), /批复/);
-    assert.match(await p.locator('#courtCost').textContent(), /已扣 4 声望/);
+    assert.match(await p.locator('#courtCost').textContent(), /消耗 16 声望/);
+    const canDrill = await p.locator('#submitEdict').isEnabled();
+    if (!production) assert(canDrill);
+    if (canDrill) {
+      await p.locator('#submitEdict').click();
+      assert.match(await p.locator('#courtName').textContent(), /批复/);
+      assert.match(await p.locator('#courtCost').textContent(), /已扣 16 声望/);
+    } else assert.match(await p.locator('#courtCost').textContent(), /尚缺/);
     await key('h');
     await p.locator('[data-rate="0.5"]').click();
     assert.match(await p.locator('#journal').textContent(), /576 秒一年/);
@@ -154,9 +159,9 @@ async function main() {
     await p.locator('[data-action="pin"]').click();
     await until(
       () =>
-        document.querySelector('#yearLabel').textContent.includes('138') &&
-        document.querySelector('#activeOrders').textContent.includes('整训'),
+        document.querySelector('#yearLabel').textContent.includes('138'),
     );
+    if (canDrill) assert.match(await p.locator('#activeOrders').textContent(), /整训/);
     await until(() => document.querySelector('#destination').textContent.includes('陇西'));
     await key('h');
     for (let k = 0; k < 5; k++) await p.locator('[data-action="advance"]').click();
@@ -174,11 +179,11 @@ async function main() {
       await key('g');
       await p.evaluate(() => {
         const { g } = game;
-        for (const a of g.enemies.filter((e) => e.health).slice(0, 9))
+        for (const a of g.enemies.filter((e) => e.health).slice(0, 33))
           g.army.damage(a, 9999, a.yaw, 0, false, 'player');
         g.time += 25;
       });
-      await until(() => game.g.court.prestige >= 30);
+      await until(() => game.g.court.prestige >= 160);
       await key('g');
       await p.locator('#officers button').nth(2).click();
       await p.locator('#submitEdict').click();
