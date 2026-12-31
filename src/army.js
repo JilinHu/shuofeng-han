@@ -727,7 +727,12 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       armor = a.kind === 'shield';
     const arc = arcOfHit(a.yaw, angle),
       front = arc === 'front';
-    if (!duel) raw = scaledDamage(raw * (a.elite ? 0.76 : a.officer ? 0.86 : 1), arc, personal);
+    if (!duel) {
+      // Unit matchups precede facing and active blocks, on both sides.
+      if (armor && (source === 'field' || source === 'arrow')) raw *= 0.5;
+      if (a.kind === 'horse' && source === 'spear') raw *= 1.5;
+      raw = scaledDamage(raw * (a.elite ? 0.76 : a.officer ? 0.86 : 1), arc, personal);
+    }
     a.lastArc = arc;
     const ready = t >= a.guardAt && t >= a.stun && a.mode !== 'thrust' && a.mode !== 'draw';
     const parry =
@@ -877,7 +882,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         ) {
           let raw = { boss: 44, horse: 37, shield: 26, spear: 33 }[a.kind] || 28;
           if (e === g) wound(a, a.kind === 'boss' ? 28 : a.kind === 'horse' ? 22 : 17, false);
-          else damage(e, raw * weapon(a), bearing(a.pos, target), mounted(a) ? 4 : 1.63, mounted(a), 'melee');
+          else damage(e, raw * weapon(a), bearing(a.pos, target), mounted(a) ? 4 : 1.63, mounted(a), a.kind === 'spear' ? 'spear' : 'melee');
         }
       }
     }

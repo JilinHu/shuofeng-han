@@ -21,7 +21,7 @@ const { Scene } = require('three');
     };
     return { g, r, a, t, talk, codec: createSaveData(g) };
   }
-  for (const [kills, salary] of [[0,5],[5,10],[12,15],[30,25],[60,40],[100,60]]) {
+  for (const [kills, salary] of [[0,10],[5,20],[12,30],[30,50],[60,80],[100,120]]) {
     const {g,r} = make();
     g.kills = kills;
     g.court.refresh();
@@ -63,13 +63,13 @@ const { Scene } = require('three');
     g.time = 301;
     r.step();
     r.step();
-    assert.equal(r.coins, 92);
+    assert.equal(r.coins, 97);
     codec.apply(JSON.parse(codec.encode()));
     r.step();
-    assert.equal(r.coins, 92);
+    assert.equal(r.coins, 97);
     g.time = 601;
     r.step();
-    assert.equal(r.coins, 59);
+    assert.equal(r.coins, 69);
     r.coins = 5;
     g.time = 901;
     r.step();

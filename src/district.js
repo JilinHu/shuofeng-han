@@ -277,6 +277,7 @@ export function createDistrict(g, openPage, resume) {
             `<div class="commander"><div><b>${o.name}</b>　${o.art} · ${o.unit}<p>${o.bio}</p></div>${button('hire-' + o.name, r.patient(o.name)?.health===0?'休养中':r.hired.has(o.name) ? '已入军' : o.cost + ' 钱', !r.eligible(o) || r.coins < o.cost || !r.strength(town).room, true)}</div>`,
         )
         .join('')}
+      <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
       <p class="note">新兵留守${label(town)}${town.id === 'capital' ? '北门' : '营内'}。对准按 E 随行，按 3 回防。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
@@ -431,7 +432,7 @@ export function createDistrict(g, openPage, resume) {
             ? enemy
               ? '最近的敌军在' + label(enemy) + '，尚有 ' + r.garrison(enemy).length + ' 名守军。沿途小心游骑。'
               : '各地俱已归汉，商路畅通。'
-            : '盾兵挡在前，弓手跟在后。待两军相接，你从侧后方骑枪冲锋。按 B 可从别处调兵支援。';
+            : '盾兵列前挡箭，弓手射盾兵时伤害减半。敌骑冲阵时，让矛兵迎击，对骑兵伤害提高五成。';
         return;
       }
       case 'buy':

@@ -45,12 +45,12 @@ export const proposals = [
   },
 ];
 const grades = [
-  [100, '校尉', 60],
-  [60, '军候', 40],
-  [30, '屯长', 25],
-  [12, '什长', 15],
-  [5, '伍长', 10],
-  [0, '新卒', 5],
+  [100, '校尉', 120],
+  [60, '军候', 80],
+  [30, '屯长', 50],
+  [12, '什长', 30],
+  [5, '伍长', 20],
+  [0, '新卒', 10],
 ];
 export function createCourt(g, notify = () => {}) {
   const ends = { drill: 0, loan: 0, provisions: 0, imperial: 0 };

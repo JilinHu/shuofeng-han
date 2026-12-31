@@ -36,6 +36,30 @@ async function main() {
     return e;
   }
 
+  for (const enemy of [false, true]) {
+    check((enemy ? 'Enemy' : 'Han') + ' archers vs shields and spearmen vs cavalry', (g, army) => {
+      const attackers = enemy ? g.enemies : army.allies;
+      const defenders = enemy ? army.allies : g.enemies;
+      const soldier = (side, kind) => side.find(u => u.kind === kind && !u.officer && !u.watch);
+      const spear = soldier(attackers, 'spear'), bow = soldier(attackers, 'bow');
+      const shield = soldier(defenders, 'shield'), horse = soldier(defenders, 'horse');
+      g.time = 2;
+      spear.pos.set(35,0,5);
+      horse.pos.set(35,0,7);
+      shield.pos.set(40,0,8);
+      for (const u of [shield,horse]) { u.yaw = Math.PI/2; u.stun = 3; }
+      Object.assign(spear, {lock:horse, since:1.65, done:false, yaw:0, stun:0, mode:'thrust'});
+      army.arrows.push({target:shield, shooter:bow, start:bow.pos.clone(), end:shield.pos.clone(),
+        at:1, duration:.5, commanded:false, angle:0});
+      const hp = [shield.health,horse.health];
+      army.step(dt);
+      assert.equal(hp[0]-shield.health, Math.round(29*.5*.49*1.03));
+      assert.equal(hp[1]-horse.health, Math.round(33*1.5*.49*1.03));
+      assert.equal(army.damage(shield, 36, shield.yaw, 0, false, 'arrow'), Math.round(36*.5*.49*1.35));
+      assert.equal(army.damage(horse, 33, horse.yaw, 0, false, 'melee'), Math.round(33*.49*1.35));
+    });
+  }
+
   check('Fourteen enemy bases, 231 opponents, 21 selectable soldiers', (g, army) => {
     assert.equal(camps.length, 21);
     assert.equal(g.enemies.length, 231);
