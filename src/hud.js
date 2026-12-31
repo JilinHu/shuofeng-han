@@ -116,6 +116,7 @@ export function createHud(g, level, town) {
       text('purse', realm.coins + ' 钱');
       text('food', '粮 ' + realm.food);
       const edicts = [];
+      if (army.rationSeconds) edicts.push('军粮 +10% ' + army.rationSeconds + '秒');
       if (c.pending) edicts.push('驿奏 ' + c.eta() + '秒');
       if (realm.expedition?.returning) edicts.push('御驾回銮 · 长安');
       else if (c.remaining('imperial')) edicts.push('亲征 ' + c.remaining('imperial') + '秒');

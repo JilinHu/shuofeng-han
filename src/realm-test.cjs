@@ -192,10 +192,10 @@ async function main() {
       assert.equal(r.buy(3), '');
       assert.equal(r.coins, money + 35 - 72);
       assert.equal(r.food, 4);
-      assert(r.eat());
-      assert.equal(r.food, 4);
+
       const near = a.allies[9],
         far = a.allies[0];
+      const maxHP = near.maxHP, power = a.weapon(near), base = far.maxHP;
       near.health -= 60;
       far.health -= 60;
       far.pos.set(250, 0, 30);
@@ -204,8 +204,13 @@ async function main() {
       assert.equal(r.eat(), '');
       assert.deepEqual(
         [r.food, g.health, g.energy, near.health, far.health],
-        [3, 75, 100, near.maxHP - 15, far.maxHP - 60],
+        [3, 35, 12, Math.round((maxHP-60)*near.maxHP/maxHP), base-60],
       );
+      assert.equal(near.maxHP, Math.round(maxHP*1.1));
+      assert.equal(a.weapon(near),power*1.1);
+      assert.equal(far.maxHP,base);
+      assert(r.eat());
+      assert.equal(r.food,3);
       g.p.set(0, 0, 4);
       assert(r.buy());
       talk('recruiter');

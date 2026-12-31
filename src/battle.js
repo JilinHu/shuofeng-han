@@ -29,8 +29,8 @@ export const actions = {
   well: '饮水疗伤',
   rack: '武器架 · 换装',
   hone: '磨砺兵刃',
-  supply: '补充军粮',
-  wagon: '取用军粮',
+  supply: '取用补给',
+  wagon: '取用补给',
   dummy: '察看草人',
   post: '察看军旗',
   tent: '搜寻补给',
@@ -543,7 +543,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
         g.energy = 100;
         it.until = t + 20;
         audio.play('pickup');
-        say('补充军粮 · 气血恢复 45');
+        say('取用补给 · 气血恢复 45');
         break;
       case 'fire':
         it.active = !it.active;

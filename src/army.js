@@ -35,11 +35,13 @@ function emptyBow() {
 }
 const general = a => a.kind === 'boss' || a.officer || a.courtGeneral ||
   (a.campaign && a.commander && !a.commander.endsWith('部'));
-const generalPower = a => general(a) ? 1.4 : 1;
+const rationFactor = a => a.rationUntil ? 1.1 : 1;
+const generalPower = a => (general(a) ? 1.4 : 1) * rationFactor(a);
 function unitHP(a, fed = false, legacy = false) {
   const base = hp[a.kind] + (a.kind === 'boss' ? a.camp * 60 : 0) +
     (fed ? 35 : 0) + (a.elite ? 95 : a.officer ? 85 : 0);
-  return !legacy && general(a) ? Math.round(base * 1.5) : base;
+  const total = !legacy && general(a) ? Math.round(base * 1.5) : base;
+  return Math.round(total * rationFactor(a));
 }
 function rescaleHealth(a, total) {
   if (a.maxHP === total) return;
@@ -117,6 +119,16 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     chargeAt: 0,
     charging,
     generalPower,
+    get rationSeconds() {
+      const end = allies.find(a=>a.health && a.rationUntil>g.time)?.rationUntil;
+      return end ? Math.ceil(end-g.time) : 0;
+    },
+    feed(soldiers) {
+      for (const a of soldiers) {
+        a.rationUntil = g.time + 120;
+        rescaleHealth(a,unitHP(a,provisions));
+      }
+    },
     detachGeneral(a, name) {
       a.commander = name + '部';
       rescaleHealth(a, unitHP(a, provisions));
@@ -281,7 +293,13 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       } else toPost(a, goal, mounted(a) ? 8 : 4.7, dt, true);
       return;
     }
-    while (trip.index < points.length - 1 && sq(a.pos, points[trip.index]) < 2.8 ** 2) trip.index++;
+    // A sampled road or its offset file can pass through a building, including in old saves.
+    // Drop only obstructed intermediate markers. The last marker remains the actual order.
+    while (trip.index < points.length - 1) {
+      const p = points[trip.index], d = sq(a.pos,p);
+      if (d >= 2.8 ** 2 && (d > 15 ** 2 || !collide({x:p.x,y:0,z:p.z},mounted(a) ? .58 : .35,true))) break;
+      trip.index++;
+    }
     const aim = points[trip.index];
     if(a.enemy&&a.campaign&&trip.index===points.length-1&&sq(a.pos,aim)<7**2){idle(a);return;}
     if (trip.mission === '回銮') {
@@ -294,8 +312,8 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       g.realm.arrive(a);
       return;
     }
-    if(a.campaign)toPost(a,aim,mounted(a)?6.15:4.7,dt,true);
-    else steer(a, aim, mounted(a) ? 6.15 : 4.7, 0.32, dt);
+    // Keep the local detour across frames when a rank catches on a gatepost.
+    toPost(a, aim, mounted(a) ? 6.15 : 4.7, dt, true);
   }
   const regularSlots = () => allies.length - onLoan - auxiliaries;
   function supply(a) {
@@ -1164,7 +1182,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     }
     const target = a.target;
     a.active = !!target;
-    if (target || (a.following && !a.officer) || (a.march && !returning && !a.officer) || a.raid)
+    if (target || (a.following && !a.officer) || a.raid)
       a.destination = null;
     const startX = q.x,
       startZ = q.z;
@@ -1228,7 +1246,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
       const r = horse ? 0.81 : 0.51;
       // Limit separation while following or returning. Otherwise a crowd in
       // the gateway can cancel a soldier's entire forward step.
-      if (target || charging(a) || (a.march && !returning && !a.officer) || a.raid || a.patrol || a.watch)
+      if (target || charging(a) || a.raid || a.patrol || a.watch)
         adjacent(a, enemy ? enemies : allies, r);
       else if (a.speed && (a.following || sq(a.fieldPost || a.home, q) > 0.5)) {
         const x = q.x,
@@ -1260,6 +1278,10 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   }
   function step(dt) {
     const t = g.time;
+    for (const a of allies) if (a.rationUntil && t >= a.rationUntil) {
+      delete a.rationUntil;
+      rescaleHealth(a,unitHP(a,provisions));
+    }
     column.begin();
     searches = 0;
     indexTeam(allies,hanGrid);indexTeam(enemies,foeGrid);
@@ -1398,7 +1420,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
     'retreat',
     'avoid',
   ];
-  const extraNumbers = ['campaign','wake', 'drillAt', 'avoidUntil', 'escape', 'raidIndex', 'watch', 'beat', 'lookUntil'];
+  const extraNumbers = ['rationUntil','campaign','wake', 'drillAt', 'avoidUntil', 'escape', 'raidIndex', 'watch', 'beat', 'lookUntil'];
   const flags = ['enemy', 'alert', 'active', 'following', 'done'];
   const extraFlags = ['lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
   const fields = [
@@ -1583,6 +1605,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
         const u = side[i];
         if (
           u?.enemy !== enemy ||
+          (u.rationUntil !== undefined && (enemy || u.rationUntil <= 0)) ||
           !numbers.every((k) => number(u[k])) ||
           !extraNumbers.every((k) => u[k] === undefined || number(u[k])) ||
           (u.watch !== undefined &&

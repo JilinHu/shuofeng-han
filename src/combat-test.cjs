@@ -74,6 +74,28 @@ async function main() {
     assert.equal(army.followers,1);
   });
 
+  check('Rations boost distant followers, survive reload and expire without healing', (g,a,step)=>{
+    const codec=createSaveData(g), rider=a.allies[0], hp=rider.maxHP;
+    g.p.set(350,0,280);
+    assert(g.realm.eat());
+    a.toggle(rider);
+    assert.equal(g.realm.eat(),'');
+    assert.equal(rider.maxHP,Math.round(hp*1.1));
+    assert.equal(a.weapon(rider),1.1);
+    assert.equal(a.weapon(g.enemies[0]),1);
+    codec.apply(JSON.parse(codec.encode()));
+    assert.equal(a.rationSeconds,120);
+    const u=a.allies[0];
+    a.setPolicy({provisions:true});
+    assert.equal(u.maxHP,Math.round((hp+35)*1.1));
+    u.health=Math.round(u.maxHP/2);
+    g.time+=120;a.step(dt);
+    assert.equal(a.rationSeconds,0);
+    assert.equal(u.maxHP,hp+35);
+    assert(Math.abs(u.health-u.maxHP/2)<1);
+    assert.equal(a.weapon(u),1);
+  });
+
   for (const enemy of [false, true]) {
     check((enemy ? 'Enemy' : 'Han') + ' archers vs shields and spearmen vs cavalry', (g, army) => {
       const attackers = enemy ? g.enemies : army.allies;

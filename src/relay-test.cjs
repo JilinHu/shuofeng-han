@@ -20,11 +20,21 @@ const {Scene}=require('three');
       assert.equal(r.canReinforce(src,dst),!!(src!==dst&&src.owned&&dst.owned&&
         (src.id==='capital'||dst.id==='capital'||src.training===dst.training)));
     }
+    const base=t[20], roster=r.soldiers(base);
+    const extra=r.otherTroops(base,roster);
+    const visitor=a.allies[0];
+    a.toggle(visitor);
+    visitor.pos.copy(roster[0].pos);
+    const present=r.otherTroops(base,r.soldiers(base));
+    assert.equal(present.han,extra.han+1);
+    assert.match(present.details,/随军 1 人/);
+    assert.equal(r.soldiers(base).length,roster.length);
+    a.toggle(visitor);
     const shields=r.available(t.capital,t[9]);
     assert(shields.length&&shields.every(u=>u.kind==='shield'));
     assert(r.dispatch('capital',9,shields.length+1));
     assert.equal(r.dispatch(20,10,2),'');
-    assert.equal(r.strength(t[10]).room,13);
+    assert.equal(r.strength(t[10]).room,18);
     assert(a.allies.filter(u=>u.march).every(u=>u.base===20&&u.kind==='bow'&&!u.watch&&!u.officer));
   }
   {

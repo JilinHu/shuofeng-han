@@ -68,6 +68,20 @@ const { resolve } = require('node:path');
     console.log('Arrival via capital',JSON.stringify(relay));
     assert.equal(relay.length,2);
     assert(relay.every(([to,base,kind,original,moving,ready])=>to===base&&kind===original&&!moving&&ready));
+    const northeast = await p.evaluate(()=>{
+      const {g}=game, r=g.realm, a=g.army, town=r.towns[9];
+      r.coins=4000;
+      for(let i=0;i<4;i++)r.recruit(town.training,town);
+      const error=r.dispatch(9,19,4);
+      if(error)throw Error(error);
+      const party=a.allies.filter(u=>u.march?.to===19);
+      // The old centre file walked directly into the house east of Luoyang.
+      for(let i=0;i<15*160;i++){g.time+=1/15;a.step(1/15);}
+      return party.map(u=>Math.round(u.pos.x));
+    });
+    assert.equal(northeast.length,4);
+    assert(northeast.every(x=>x>695),JSON.stringify(northeast));
+    console.log('OK all four files pass Luoyang east gate and approach Wangxian', northeast);
     assert.deepEqual(errors,[]);
     console.log('OK enemy read-only, same class, Chang’an relay, matching departure counts and compact layout');
   } finally {await b.close();}

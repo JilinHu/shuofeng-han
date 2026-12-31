@@ -571,9 +571,11 @@ function movements(c, units, enemy, replacing) {
     columns.get(key).push(u);
   }
   for (const col of columns.values()) {
+    col.sort((a,b)=>(a.march?.index||0)-(b.march?.index||0));
     const u = col[Math.floor(col.length / 2)],
       m = u.march;
-    const road = m ? m.points.slice(m.index) : [{ x: 0, z: -12 }];
+    const detour = m && u.destination===m.points[m.index] && u.detour ? u.detour.slice().reverse() : [];
+    const road = m ? detour.concat(m.points.slice(m.index)) : [{ x: 0, z: -12 }];
     const line = [u.pos, ...road].map((p) => [abscissa(p.x), ordinate(p.z)]);
     const color = enemy ? red : u.elite ? '#9c5d0d' : jade;
     c.save();
@@ -587,6 +589,10 @@ function movements(c, units, enemy, replacing) {
     c.setLineDash([7, 6]);
     path(c, line, color, 3.5);
     c.restore();
+    if(!u.officer && !u.elite){
+      const status=col.some(v=>v.active||v.lock)?'接战':'行军';
+      label(c,status+' '+col.length+'人',x,y-19,15,color,'center',false,ivory);
+    }
     let next = 20;
     for (let i = 1; i < line.length; i++) {
       const [x, y] = line[i - 1],
@@ -1122,8 +1128,16 @@ export function createAtlas(g, level, town) {
       const x=X(site.x),y=Z(site.z),town=g.realm.towns[site.id];
       const name=nameOf(site),size=town?(tech?21:16):(tech?17:14);
       const detail=tech&&town, capitalCard=site===capital;
-      const w=detail?(capitalCard?174:108):size*name.length+(town?12:3);
-      const h=detail?(capitalCard?80:53):size+5;
+      const soldiers=detail?g.realm.soldiers(town):[];
+      const extra=detail?g.realm.otherTroops(town,soldiers):null;
+      let other='';
+      if(extra?.details){
+        if(extra.groups===1) other='另有 '+extra.details;
+        else if(extra.han && extra.enemy) other='另有 汉 '+extra.han+' · 敌 '+extra.enemy;
+        else other='另有'+(extra.han?'汉军 ':'敌军 ')+(extra.han+extra.enemy)+' 人';
+      }
+      const w=detail?Math.max(capitalCard?174:108,other.length*15+10):size*name.length+(town?12:3);
+      const h=detail?(capitalCard?80:53)+(other?22:0):size+5;
       const offset=town?(tech?Math.max(22,12*mapScale+14):15):4;
       let b=null;
       if(scale===1&&town){
@@ -1154,8 +1168,8 @@ export function createAtlas(g, level, town) {
         fill(c,left-1,top-1,w+2,h+2,chosen?gold:'#f5e6c4');
         fill(c,left,top,w,h,town.owned?jade:'#822f22');
         if(detail){
-          const soldiers=g.realm.soldiers(town);
           const mid=left+w/2;
+          if(other)label(c,other,mid,top+h-13,15,'#ffe198');
           fill(c,left+6,top+26,w-12,1,'#f8d99c88');
           if(capitalCard){
             label(c,name,left+13,top+14,20,ivory,'left');

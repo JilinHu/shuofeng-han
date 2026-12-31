@@ -275,6 +275,7 @@ export function createRealm(g, say) {
     arrive,
     cancel,
     garrison,
+    otherTroops,
     soldiers:t=>garrison(t).filter(u=>regular(u)&&!u.officer&&u.kind!=='boss'),
     available,
     canReinforce,
@@ -983,13 +984,26 @@ export function createRealm(g, say) {
     r.food += count;
     return '';
   }
-  // Triage is based on actual position. A returning soldier can recover at
-  // another friendly post, but a remote home assignment cannot heal him.
-  const clinicWalls = new Map(plans.map(c=>[c.id,c]));
-  function localWound(t, u) {
-    if (!u.health || u.health >= u.maxHP || u.march || u.dueling) return false;
-    const walls = clinicWalls.get(t.id);
+  // The map and the clinic share the same physical city limits.
+  const cityWalls = new Map(plans.map(c=>[c.id,c]));
+  function inTown(t,u) {
+    const walls = cityWalls.get(t.id);
     return walls ? inside(walls, u.pos, 2) : inRange(u.pos, t.site, 18);
+  }
+  function otherTroops(t,soldiers) {
+    const counted = new Set(soldiers);
+    const extra = u=>u.health && !counted.has(u) && inTown(t,u);
+    const han = A.allies.filter(extra), foes = g.enemies.filter(extra);
+    const counts = new Map();
+    for (const u of [...han,...foes]) {
+      const key = u.following ? '随军' : (u.enemy ? '敌' : '汉') +
+        (u.watch || u.patrol ? '巡哨' : u.march ? '行军' : u.officer || u.kind==='boss' || u.courtGeneral ? '将领' : u.elite ? '御林军' : kindName[u.kind]);
+      counts.set(key,(counts.get(key)||0)+1);
+    }
+    return {han:han.length,enemy:foes.length,groups:counts.size,details:[...counts].map(([name,n])=>name+' '+n+' 人').join('　')};
+  }
+  function localWound(t, u) {
+    return u.health && u.health < u.maxHP && !u.march && !u.dueling && inTown(t,u);
   }
   function resting(u) {
     return (
@@ -1040,13 +1054,13 @@ export function createRealm(g, say) {
   function eat() {
     if (g.dead || g.transfer) return '此时不能补给';
     if (!r.food) return '军粮已尽，请向市贾补给';
-    const soldiers = A.allies.filter((a) => a.health && a.health < a.maxHP && inRange(a.pos, g.p, 26));
-    if (!soldiers.length && g.health >= 100 && g.energy >= 99) return '附近人马状态良好，无需消耗军粮';
-    g.health = Math.min(100, g.health + 40);
-    g.energy = 100;
-    for (const a of soldiers) a.health = Math.min(a.maxHP, a.health + 45);
+    if (A.rationSeconds) return '军粮尚有效 · 剩余 ' + A.rationSeconds + ' 秒';
+    const soldiers = A.allies.filter(u=>u.health && !u.reserve && !u.dueling &&
+      (u.following || inRange(u.pos,g.p,26)));
+    if (!soldiers.length) return '无随军或附近友军，无需分粮';
+    A.feed(soldiers);
     r.food--;
-    say('分发军粮 · ' + soldiers.length + ' 名伤兵得到救治');
+    say('分粮给 ' + soldiers.length + ' 人 · 生命上限与攻击力提高 10%，持续 120 秒', 3);
     return '';
   }
   function recruit(kind, office) {

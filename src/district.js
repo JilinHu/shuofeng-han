@@ -116,14 +116,10 @@ export function createDistrict(g, openPage, resume) {
         .filter(([k, c]) => c)
         .map(([k, c]) => kindName[k] + ' ' + c)
         .join('　') || (t.owned ? '驻军 0 人' : '暂无驻军');
-    const watch =
-      t.id === 'capital'
-        ? 3
-        : (t.owned ? A.allies : g.enemies).filter(
-            (u) => u.health && u.watch && (t.owned ? u.base : u.camp) === t.id,
-          ).length;
+    const other = r.otherTroops(t,soldiers);
     return `<div class="division seat"><h2>${title(t)} <small>${t.owned ? '汉军驻地' : t.site.focus + ' · 在编 ' + slots.count + '/' + slots.limit}</small></h2>${button('mark', '标记前往')}</div>
-    <p>${comp}　·　另有巡哨 ${watch} 人${t.owned ? '' : '　·　'+ (guards.some(u=>u.kind==='boss') ? '守将 '+t.site.boss : '无守将')}</p>
+    <p>${comp}${t.owned ? '' : '　·　'+ (guards.some(u=>u.kind==='boss') ? '守将 '+t.site.boss : '无守将')}</p>
+    ${other.details ? '<p>城内另有　'+other.details+'</p>' : ''}
     ${incoming ? `<div class="line incoming">来军　${incoming}${han.some((a) => !a.elite) ? button('recall', '撤回赴此的部队') : ''}</div>` : ''}
     ${hospital()}<div id="transfers">${transfers(t)}</div>
     ${
@@ -262,7 +258,7 @@ export function createDistrict(g, openPage, resume) {
         market
           ? `
       <div class="division seat"><h2>军粮</h2><span>行囊 ${r.food} / 12 份</span></div>
-      <p>作战时按 Z 分粮。自己恢复 40 点生命和全部体力，26 米内的友军每人恢复 45 点生命。</p>
+      <p>按 Z 分粮，随军与身边 26 米内的友军生命上限、攻击力提高 10%，持续 120 秒。效果期间不重复耗粮。</p>
       <div class="grain">${[1, 3].map((q) => button('buy-' + q, `${q === 1 ? '一' : '三'}份军粮 <small>${24 * q} 钱</small>`, r.food + q > 12 || r.coins < 24 * q)).join('')}</div>
       <div class="division"><b>战场赏钱</b></div>
       <p>亲自击败步卒得 20 钱，骑兵 30 钱，守将 95 钱。部下破敌得一半赏钱，零头舍去。</p>`
