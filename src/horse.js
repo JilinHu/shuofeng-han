@@ -25,7 +25,23 @@ const chestnut = 0x904427,
 export function createHorse() {
   const root = new T.Group();
   root.name = 'warhorse';
-  const parts = [];
+  const parts = [], coatSections = [];
+  const palettes = new Map([
+    [chestnut, [chestnut, 0xd8d4c5, 0x302c36]],
+    [shade, [shade, 0x888480, 0x201e25]],
+    [cloth, [cloth, 0x154965, 0x7a1022]],
+  ]);
+  function setLivery(tier) {
+    // Reuse the original shading on the coat and saddlecloth only.
+    for (const { attribute, start, end, colors, light } of coatSections) {
+      const color = new T.Color(colors[tier]);
+      for (let i = start; i < end; i++) {
+        const k = light[i - start];
+        attribute.setXYZ(i, color.r*k, color.g*k, color.b*k);
+      }
+      attribute.needsUpdate = true;
+    }
+  }
   let batch;
   const pt = (...p) => new T.Vector3(...p);
   function bone(name, parent, x = 0, y = 0, z = 0, origin = [0, 0, 0]) {
@@ -33,7 +49,7 @@ export function createHorse() {
     parent.add(g);
     g.position.set(x, y, z);
     g.name = name;
-    parts.push((batch = { g, p: [], i: [], n: [], c: [], origin }));
+    parts.push((batch = { g, p: [], i: [], n: [], c: [], sections: [], origin }));
     return g;
   }
   function mesh(geo, color, offset = [0, 0, 0], rotation) {
@@ -42,6 +58,9 @@ export function createHorse() {
     const p = batch.p,
       b = p.length / 3,
       c = new T.Color(color);
+    if (palettes.has(color)) batch.sections.push({
+      colors: palettes.get(color), start: b, end: b + a.count,
+    });
     for (let j = 0; j < a.count; j++) {
       p.push(
         a.getX(j) + offset[0] - batch.origin[0],
@@ -574,7 +593,7 @@ export function createHorse() {
       );
       legs.push({ fore, side, A, B, upper, lower, foot, jointY, jointZ });
     }
-  for (const { g, p, n, c, i } of parts) {
+  for (const { g, p, n, c, i, sections } of parts) {
     const geo = new T.BufferGeometry();
     for (const [name, arr] of [
       ['position', p],
@@ -583,6 +602,12 @@ export function createHorse() {
     ])
       geo.setAttribute(name, new T.Float32BufferAttribute(arr, 3));
     geo.setIndex(i);
+    for (const { colors, start, end } of sections) {
+      const attribute = geo.attributes.color, red = new T.Color(colors[0]).r;
+      const light = new Float32Array(end - start);
+      for (let j = start; j < end; j++) light[j - start] = attribute.getX(j) / red;
+      coatSections.push({ attribute, colors, start, end, light });
+    }
     const m = new T.Mesh(geo, colorMat);
     m.castShadow = m.receiveShadow = true;
     g.add(m);
@@ -683,5 +708,5 @@ export function createHorse() {
     return 1.53 + bob;
   }
   pose();
-  return { root, pose };
+  return { root, pose, setLivery };
 }

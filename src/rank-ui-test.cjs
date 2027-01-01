@@ -32,6 +32,8 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await page.locator('.merits b').allTextContents(), ['屯长','0','6','8','14','38']);
     await ranks.click();
     assert.equal(await table.locator('tbody tr').count(),11);
+    assert.deepEqual(await table.locator('.outfits strong').allTextContents(), ['玄铁战甲','银鳞战甲','鎏金战甲']);
+    assert.match(await table.locator('.outfits [aria-current=true]').innerText(), /新卒 · 穿戴中/);
     assert.match(await table.innerText(),/最高 · 大将军/);
     assert.match(await table.locator('tr[aria-current=true]').innerText(),/前138年/);
     await page.screenshot({path:'../outputs/ranks.jpg'});

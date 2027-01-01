@@ -2,6 +2,7 @@ import { createTowerView } from './tower-view.js';
 import {shoreLimit} from './provinces.js';
 import { createRealm } from './realm.js';
 import { createHistory } from './chronicle.js';
+import { createRegalia } from './regalia.js';
 import { createCourt } from './court.js';
 import { createArmy, arcOfHit, scaledDamage } from './army.js';
 import { createHorse } from './horse.js';
@@ -183,6 +184,7 @@ export function createBattle(scene, level, audio, say, burst, bows = null) {
   g.army = createArmy(g, bows, { audio, say, burst, collide, wound, blockedPath });
   g.playerKills = 0;
   g.history = createHistory(g, say, level.things);
+  g.regalia = createRegalia(hero, horse);
   g.court = createCourt(g, say);
   g.realm = createRealm(g, say);
   const drawTowers = level.fortified ? createTowerView(scene, g) : null;

@@ -1,5 +1,5 @@
 import { episodes, secondsPerYear, speeds, yearName } from './chronicle.js';
-import { grades } from './court.js';
+import { grades, outfits } from './court.js';
 import { siteName } from './world.js';
 
 const styles = `
@@ -133,6 +133,11 @@ const styles = `
 #journal .rankHead button {margin-left:auto;border:1px solid #9d7347;padding:5px 13px}
 #journal .rankHead button:hover {background:#e4ba77}
 #journal .rankBook progress {display:block;width:100%;height:9px;accent-color:#246654;margin:12px 0}
+#journal .outfits {display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:12px}
+#journal .outfits div {text-align:center;padding:6px 0;border:1px solid #ad8756;color:#694627;background:#e5cda45e}
+#journal .outfits div[aria-current=true] {background:#782f24;color:#fff1c7;border-color:#782f24}
+#journal .outfits strong {display:block;font-size:clamp(14px,1.3vw,18px)}
+#journal .outfits small {font-size:clamp(11px,1vw,14px)}
 #journal .rankBook table {border-collapse:collapse;width:100%;text-align:center;font-variant-numeric:tabular-nums}
 #journal .rankBook :is(th,td) {padding:clamp(4px,.65vh,8px) 4px;border-bottom:1px solid #a9824b80}
 #journal .rankBook thead {background:#553723;color:#fff0ce}
@@ -328,6 +333,9 @@ export function createJournal(g, openPage, resume) {
       <div class="rankHead"><h2>军职晋升</h2><span>最高 · ${grades[0][1]}　累计声望 ${c.earned}　${progress}</span>
       <button type="button" data-action="ranks">返回年表</button></div>
       <progress value="${Math.min(c.earned,goal)}" max="${goal}" aria-label="晋升进度"></progress>
+      <div class="outfits" aria-label="晋升套装">${outfits.map(({rank,name},i) =>
+        `<div aria-current="${c.tier === i}"><strong>${name}</strong><small>${rank} · ${i === c.tier ? '穿戴中' : i < c.tier ? '已解锁' : '待解锁'}</small></div>`
+      ).join('')}</div>
       <table aria-label="历任军职"><thead><tr><th>军职</th><th>累计声望</th><th>俸禄</th><th>达成年份</th><th>进度</th></tr></thead>
       <tbody>${[...grades].reverse().map(([need,rank,pay]) => {
         const attained = c.earned >= need, now = c.rank === rank;

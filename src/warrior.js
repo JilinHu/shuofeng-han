@@ -13,17 +13,17 @@ function ease(x) {
 const cache = new Map();
 const armor = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.16 });
 // The folded mantle uses one woven silk pattern baked once at startup.
-function silkMaterial() {
+export function silkMaterial(tier = 0) {
   if (typeof document === 'undefined') return armor;
   const fabric = document.createElement('canvas');
   fabric.width = 512;
   fabric.height = 896;
   const c = fabric.getContext('2d');
-  c.fillStyle = '#a51e1c';
+  c.fillStyle = ['#a51e1c', '#104e64', '#760d22'][tier];
   c.fillRect(0, 0, 512, 896);
-  const gold = '#e7aa54',
-    sand = '#f4cf7f',
-    dark = '#46121c';
+  const gold = ['#e7aa54', '#b7e2f1', '#ffbd38'][tier],
+    sand = ['#f4cf7f', '#efffff', '#ffed98'][tier],
+    dark = tier === 1 ? '#081d38' : '#46121c';
   function stroke(d, col, w, fill) {
     const path = new Path2D(d);
     if (fill) {

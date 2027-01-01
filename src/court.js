@@ -57,6 +57,12 @@ export const grades = [
   [5, '伍长', 20],
   [0, '新卒', 10],
 ];
+export const outfits = [
+  ['新卒', '玄铁战甲'],
+  ['校尉', '银鳞战甲'],
+  ['卫将军', '鎏金战甲'],
+].map(([rank, name]) => ({ rank, name, need: grades.find(([, title]) => title === rank)[0] }));
+
 export function createCourt(g, notify = () => {}) {
   const ends = { drill: 0, loan: 0, provisions: 0, imperial: 0 };
   const c = {
@@ -98,6 +104,13 @@ export function createCourt(g, notify = () => {}) {
       }
     }
     [, c.rank, c.salary] = grades.find(([n]) => c.earned >= n);
+    const tier = outfits.findLastIndex(({ need }) => c.earned >= need);
+    if (tier !== c.tier) {
+      const previous = c.tier;
+      c.tier = tier;
+      g.regalia?.equip(tier);
+      if (!restoring && tier > previous) notify('晋升' + c.rank + ' · 换上' + outfits[tier].name, 4);
+    }
     c.threshold = grades.filter(([n]) => c.earned < n).at(-1)?.[0] || 0;
   }
   function canAttend() {
