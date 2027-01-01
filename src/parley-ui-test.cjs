@@ -15,6 +15,7 @@ const assert=require('node:assert/strict');
     await p.evaluate(()=>{
       const {g}=game;
       g.history.setRate(0);
+      g.realm.coins = 3000;
       g.army.orderTroops(4);
       g.p.set(0,0,-38);
       g.army.allies.filter(u=>u.following).forEach((u,i)=>u.pos.set(i%7*2-6,0,-36+Math.floor(i/7)*2));

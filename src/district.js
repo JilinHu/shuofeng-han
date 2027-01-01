@@ -1,7 +1,9 @@
 import { prices, medicine } from './realm.js';
-import { cycleSeconds, grainPrice, rationPeriod, wageRates } from './muster.js';
+import { cycleSeconds, grainPrice, rationPeriod, callRates, wageRates } from './muster.js';
 import { kindName } from './world.js';
-const paySchedule = `每 ${cycleSeconds / 60} 分钟发饷，步卒 ${wageRates.infantry} 钱、骑兵 ${wageRates.cavalry} 钱、武将 ${wageRates.officer} 钱`;
+const paySchedule = `<strong>随行费（每次召集现有兵将）</strong>　步卒 ${callRates.infantry} 钱、骑兵 ${callRates.cavalry} 钱、武将 ${callRates.officer} 钱<br>
+  <strong>新募士兵（含首次随行）</strong>　步卒 ${prices.spear} 钱、骑兵 ${prices.horse} 钱<br>
+  <strong>军饷（每 ${cycleSeconds / 60} 分钟扣一次）</strong>　步卒 ${wageRates.infantry} 钱、骑兵 ${wageRates.cavalry} 钱、武将 ${wageRates.officer} 钱`;
 export function createDistrict(g, openPage, resume) {
   const r = g.realm,
     A = g.army,
@@ -160,7 +162,7 @@ export function createDistrict(g, openPage, resume) {
         .join('')}</div></div>
       <div class="parchment">${estate(t)}</div>
       </div>
-      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。${paySchedule}。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
+      <div class="payNote">${paySchedule}<br>随军及回防途中共 ${r.wages().men} 人计饷，抵达招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
   }
   // Local characters and their stories are fictional.
   const inhabitants = {
@@ -266,7 +268,7 @@ export function createDistrict(g, openPage, resume) {
           : `
       <div class="division seat"><h2>招募士卒</h2><span>本城余 ${r.strength(town).room} / ${r.strength(town).limit} 名</span></div>
       <div class="line units">${(town.id==='capital'?kinds:[town.training]).map((k) => button('recruit-' + k, kindName[k] + `<small>${prices[k]} 钱</small>`, r.coins < prices[k] || !r.strength(town).room)).join('')}</div>
-      <p class="note">招募后立即在${label(town)}新增一名驻军。召集现有士兵只需随行费，步卒 1 钱，骑兵 2 钱。</p>
+      <p class="note">招募后立即在${label(town)}新增一名驻军，留城免饷。<br>${paySchedule}</p>
       <div class="division"><b>延请武将</b><span>已登场 ${r.roster().length} 位${g.history.bc>129?' · 卫青于前129年登场':''}</span></div>
       ${r
         .roster()
@@ -276,7 +278,7 @@ export function createDistrict(g, openPage, resume) {
         )
         .join('')}
       <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
-      <p class="note">驻守免饷。按 E 随行，${paySchedule}。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
+      <p class="note">按 E 随行，按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
   let lastMarkup = '';

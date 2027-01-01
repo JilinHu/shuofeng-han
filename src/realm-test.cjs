@@ -134,6 +134,7 @@ async function main() {
     assert.equal(party.length, 3);
     assert.equal(r.available(r.towns.capital).length, n - 3);
     assert(party.every((u) => u.march.mission === '援守' && u.march.to === 0));
+    r.coins = 3000;
     a.orderTroops(4);
     assert(party.every((u) => !u.following));
     a.orderTroops(3);
@@ -302,6 +303,7 @@ async function main() {
       const before = returning.map((u) => u.pos.clone());
       assert.equal(r.returnToCapital(), false);
       a.toggle(r.imperialLead);
+      r.coins = 3000;
       a.orderTroops(4);
       assert(troops.every((u) => !u.following));
       g.reset();

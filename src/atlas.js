@@ -894,7 +894,7 @@ export function createAtlas(g, level, town) {
       text(option, u.commander + ' · ' + g.realm.duty(u));
     }
     recall.disabled = !picking && unit.following;
-    text(recall, picking ? '取消' : '召回随行 · 3 钱');
+    text(recall, picking ? '取消' : `召回随行 · ${g.realm.followFee(unit)} 钱`);
     send.disabled = picking && (!draft || changedSide());
     text(send, picking ? '确认下令' : goal ? '更改军令' : '地图派遣');
     const distance = goal && Math.round(range(unit.pos, goal)) + ' 米';

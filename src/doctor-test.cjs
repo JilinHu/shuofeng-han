@@ -97,9 +97,9 @@ async function main() {
   const quote = r.clinic(city);
   assert.deepEqual([quote.injured,quote.followers,quote.cost],[3,2,44]);
   assert(r.boostClinic(city,42));
-  assert.equal(r.coins,177);
+  assert.equal(r.coins,90);
   assert.equal(r.boostClinic(city,44),'');
-  assert.equal(r.coins,133);
+  assert.equal(r.coins,46);
   tend(2.1);
   assert.deepEqual([localGuard,...squad].map(u=>u.health),[9,9,9,5]);
   squad[2].pos.set(47,0,39);

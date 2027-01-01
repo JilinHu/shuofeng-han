@@ -1518,7 +1518,7 @@ export function createArmy(g, bows, { audio, say, burst, collide, wound, blocked
   ];
   const extraNumbers = ['rationUntil','campaign','wake', 'drillAt', 'avoidUntil', 'escape', 'raidIndex', 'watch', 'beat', 'lookUntil'];
   const flags = ['enemy', 'alert', 'active', 'following', 'done'];
-  const extraFlags = ['returningPay','lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
+  const extraFlags = ['firstCallPaid','returningPay','lanceReady', 'commanded', 'aux', 'borrowed', 'contract', 'officer', 'elite', 'reserve','courtGeneral','retrained'];
   const fields = [
     ...numbers,
     ...extraNumbers,

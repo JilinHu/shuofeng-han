@@ -323,6 +323,7 @@ async function main() {
       assert.equal(bow.following, expected);
       assert.equal(army.followers, Number(expected));
     }
+    g.realm.coins = 3000;
     army.orderTroops(4);
     assert.equal(army.order, 'follow');
     assert.equal(army.followers, 21);

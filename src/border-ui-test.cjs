@@ -42,6 +42,7 @@ const assert = require('node:assert/strict');
       labels.includes('驻军 21 人') && ['弓手', '骑兵', '矛兵', '盾兵'].every((v) => labels.includes(v)),
     );
     await p.evaluate(() => {
+      game.g.realm.coins = 3000;
       game.g.army.orderTroops(4);
       window.labels = [];
     });

@@ -113,6 +113,7 @@ async function main() {
   stationed(frontier);
   assert.equal(g.waypoint.officer, name);
   assert.equal(dist(g.waypoint, officer().pos), 0);
+  g.realm.coins = 3000;
   a.orderTroops(4);
   assert(a.followers > 0 && !officer().following, 'capital summons affected a frontier officer');
   a.orderTroops(3);

@@ -23,6 +23,7 @@ const assert = require('node:assert/strict');
       // are disabled and the formation waits inside the breached city.
       g.army.towers.step = () => {};
       g.history.setRate(0);
+      g.realm.coins = 3000;
       g.army.orderTroops(4);
       const troops = () => g.army.allies.filter((a) => a.following && a.health);
       const results = [];

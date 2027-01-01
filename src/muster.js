@@ -50,14 +50,16 @@ export function nextKind(s, kind, advance = false) {
   }
   return null;
 }
-export const followFee = u => !regular(u) ? 0 : u.officer ? 3 : u.kind === 'horse' ? 2 : 1;
+export const callRates = { infantry: 30, cavalry: 60, officer: 90 };
+const rateFor = (u, rates) => u.officer ? rates.officer : u.kind === 'horse' ? rates.cavalry : rates.infantry;
+export const followFee = u => !regular(u) || u.firstCallPaid ? 0 : rateFor(u, callRates);
 export const wageRates = { infantry: 20, cavalry: 40, officer: 24 };
 export function payroll(army) {
   let amount = 0,
     men = 0;
   for (const u of army.allies)
     if (u.health && regular(u) && (u.following || u.returningPay)) {
-      amount += u.officer ? wageRates.officer : u.kind === 'horse' ? wageRates.cavalry : wageRates.infantry;
+      amount += rateFor(u, wageRates);
       men++;
     }
   return { amount, men };

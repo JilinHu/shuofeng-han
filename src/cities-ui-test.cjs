@@ -70,6 +70,7 @@ const assert=require('node:assert/strict');
     const outside=g.enemies.filter(e=>e.camp===0&&e.pos.z>c.front).length;
     const town=g.siege.gates.at(-1);
     g.reset(true);
+    g.realm.coins=3000;
     g.p.set(0,0,2);g.army.orderTroops(4);
     const a=g.army.allies.filter(u=>u.following);
     g.p.set(-250,0,-171);

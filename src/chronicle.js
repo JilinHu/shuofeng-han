@@ -32,7 +32,7 @@ export const episodes = [
     '新帝即位',
     '景帝去世，太子刘彻在长安即位。次年改元建元。',
     '十六岁那年，我领到一匹马和一杆长矛。老卒说，离营前先记住同袍的脸。',
-    [duty(capital, '按 F 召集本城驻军，或用 E 招募一人', 'join'), duty(capital, '到战马旁按 E 上马', 'ride')],
+    [duty(capital, '靠近一名驻军按 E 让其随行，或按 F 召集全城驻军', 'join'), duty(capital, '到战马旁按 E 上马', 'ride')],
   ],
   [
     138, 120,

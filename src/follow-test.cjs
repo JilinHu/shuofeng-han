@@ -52,6 +52,7 @@ const { Scene } = require('three');
     assert(!a.allies.some((u) => u.watch && u.following));
     console.log('OK', label);
   };
+  g.realm.coins = 3000;
   a.orderTroops(4);
   assert.equal(troops().length, 21);
   troops().forEach((u, i) => u.pos.set(2 + i * 0.95, 0, -38.6));

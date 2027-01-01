@@ -299,6 +299,7 @@ async function main() {
         g.p.set(x, 0, z + 3);
         switch (task.type) {
           case 'join':
+            g.realm.coins = 3000;
             a.orderTroops(4);
             step();
             break;
@@ -367,6 +368,7 @@ async function main() {
             break;
           }
           case 'recall':
+            g.realm.coins = 3000;
             a.orderTroops(4);
             step();
             assert.equal(h.objective.type, 'recall');
