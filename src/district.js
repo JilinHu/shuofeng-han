@@ -1,6 +1,7 @@
 import { prices, medicine } from './realm.js';
-import { cycleSeconds, grainPrice, rationPeriod } from './muster.js';
+import { cycleSeconds, grainPrice, rationPeriod, wageRates } from './muster.js';
 import { kindName } from './world.js';
+const paySchedule = `每 ${cycleSeconds / 60} 分钟发饷，步卒 ${wageRates.infantry} 钱、骑兵 ${wageRates.cavalry} 钱、武将 ${wageRates.officer} 钱`;
 export function createDistrict(g, openPage, resume) {
   const r = g.realm,
     A = g.army,
@@ -159,7 +160,7 @@ export function createDistrict(g, openPage, resume) {
         .join('')}</div></div>
       <div class="parchment">${estate(t)}</div>
       </div>
-      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。每 ${cycleSeconds / 60} 分钟发饷，步卒 5 钱、骑兵 10 钱、武将 3 钱。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
+      <div class="payNote">随军及回防途中共 ${r.wages().men} 人计饷。随行费按步卒 1 钱、骑兵 2 钱、武将 3 钱收取。${paySchedule}。返回招募地后停饷。</div><div class="dispatches"><b>军报</b><div>${(r.news.length ? r.news : [{ bc: g.history.bc, message: '上郡扼守北道。可先从长安调兵，或亲率部曲出城。' }]).map((x) => `<p><small>前${x.bc}年</small>${x.message}</p>`).join('')}</div></div>`;
   }
   // Local characters and their stories are fictional.
   const inhabitants = {
@@ -275,7 +276,7 @@ export function createDistrict(g, openPage, resume) {
         )
         .join('')}
       <p class="note">兵种克制：弓手对盾兵 −50%，矛兵对骑兵 +50%。</p>
-      <p class="note">驻守免饷。按 E 随行，每 5 分钟发饷，步卒 5 钱、骑兵 10 钱、武将 3 钱。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
+      <p class="note">驻守免饷。按 E 随行，${paySchedule}。按 3 回防，抵达招募地后停饷。武将部曲随行，周围 24 米内对应兵种伤害提高 22%，同类效果不叠加。</p>`
       }</div></div>`;
   }
   let lastMarkup = '';
